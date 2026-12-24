@@ -1,0 +1,79 @@
+{% layout 'layout' %}
+{% block content %}
+<header class="site-header">
+  <h1>{{ site_title }}</h1>
+  {%- if site_description %}
+  <p class="site-description">{{ site_description }}</p>
+  {%- endif %}
+  <p class="site-attribution">Listed by {% if listed_by.url %}<a href="{{ listed_by.url }}" rel="noopener">{{ listed_by.name }}</a>{% else %}{{ listed_by.name }}{% endif %}</p>
+  <nav class="site-actions" aria-label="Site actions">
+    {%- if calendar_href %}
+    <a class="action-link" href="{{ calendar_href }}">Calendar (.ics)</a>
+    {%- if webcal_href %}
+    <a class="action-link" href="{{ webcal_href }}">Subscribe in calendar app</a>
+    {%- endif %}
+    {%- endif %}
+    {%- if feed_href %}
+    <a class="action-link" href="{{ feed_href }}">Atom feed</a>
+    {%- endif %}
+    <a class="action-link" href="{{ builder_url }}" rel="noopener">Add an event</a>
+  </nav>
+</header>
+<main>
+  {%- if has_events %}
+  <noscript><p class="stale-note">Status labels were set when this site was last built and may be out of date.</p></noscript>
+  {%- endif %}
+  {%- for group in active_groups %}
+  <section class="event-group" data-group="{{ group.key }}"{% if group.events.size == 0 %} hidden{% endif %}>
+    <h2>{{ group.heading }}</h2>
+    <ul class="event-list">
+      {%- for event in group.events %}
+      {% render 'event-card', event: event %}
+      {%- endfor %}
+    </ul>
+  </section>
+  {%- endfor %}
+  {%- unless has_events %}
+  <section class="empty-state">
+    <p>No events published yet.</p>
+    <p class="empty-action"><a class="action-link" href="{{ builder_url }}" rel="noopener">Add the first event</a></p>
+  </section>
+  {%- endunless %}
+  <section class="event-group" data-group="past"{% if past_group.count == 0 %} hidden{% endif %}>
+    <details class="past-details">
+      <summary>Past events (<span data-count>{{ past_group.count }}</span>)</summary>
+      <ul class="event-list">
+        {%- for event in past_group.events %}
+        {% render 'event-card', event: event %}
+        {%- endfor %}
+      </ul>
+    </details>
+  </section>
+</main>
+<footer class="site-footer">
+  {%- if footer_note_paragraphs.size > 0 %}
+  <div class="footer-note">
+    {%- for para in footer_note_paragraphs %}
+    <p>{% for line in para %}{{ line }}{% unless forloop.last %}<br>{% endunless %}{% endfor %}</p>
+    {%- endfor %}
+  </div>
+  {%- endif %}
+  {%- if calendar_href %}
+  <p class="footer-tip">Calendar feeds include events with a published start and end time. Google Calendar needs the .ics address pasted in under "From URL".</p>
+  {%- endif %}
+  {%- if feed_href %}
+  <p class="footer-tip">Add the Atom feed to any feed reader. To import into an OpenAjang-aware app, share the feed or an event page address; the app finds the event document through the page's link.</p>
+  {%- else %}
+  <p class="footer-tip">Event pages link directly to their OpenAjang event data.</p>
+  {%- endif %}
+  <div class="footer-links">
+    <a href="{{ builder_url }}" rel="noopener">Add an event</a>
+    {%- if calendar_href %}
+    <a href="{{ calendar_href }}">Calendar (.ics)</a>
+    {%- endif %}
+    {%- if feed_href %}
+    <a href="{{ feed_href }}">Atom feed</a>
+    {%- endif %}
+  </div>
+</footer>
+{% endblock %}

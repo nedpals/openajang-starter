@@ -1,0 +1,38 @@
+{
+  "name": "openajang-starter",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Static starter for an organization to list OpenAjang events and publish an Atom feed",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "setup": "node src/cli.ts setup",
+    "validate": "node src/cli.ts validate",
+    "build": "node src/cli.ts build",
+    "preview": "node src/cli.ts preview",
+    "check-updated": "node src/cli.ts check-updated",
+    "test": "node --test tests/*.test.ts",
+    "verify": "node src/verify.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@openajang/core": "0.1.0-rc.5",
+    "@openajang/resolver": "0.1.0-rc.5",
+    "liquidjs": "10.31.1",
+    "safe-stable-stringify": "2.5.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.0.7",
+    "sirv": "3.0.2",
+    "typescript": "5.9.3"
+  },
+  "license": "MIT",
+  "overrides": {
+    "@openajang/resolver": {
+      "parse5": "8.1.1"
+    }
+  }
+}

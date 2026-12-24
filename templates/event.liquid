@@ -1,0 +1,127 @@
+{% layout 'layout' %}
+{% block content %}
+<nav class="breadcrumb" aria-label="Breadcrumb">
+  <a href="../../">&larr; {{ site_title }}</a>
+</nav>
+<header class="event-header">
+  <div class="event-heading-row">
+    <h1>{{ title }}</h1>
+    {%- if badge.kind == 'alert' %}<span class="badge alert">{{ badge.label }}</span>{% elsif badge.kind == 'completed' %}<span class="badge">{{ badge.label }}</span>{% else %}<span class="badge{% if badge.label == 'Happening now' %} live{% endif %}" data-timing{% if badge.hidden %} hidden{% endif %}>{{ badge.label }}</span>{% endif %}
+  </div>
+  {%- if summary %}
+  <p class="event-lead">{{ summary }}</p>
+  {%- endif %}
+</header>
+<main>
+  <noscript><p class="stale-note">Status labels were set when this site was last built and may be out of date.</p></noscript>
+  {%- if status_banner %}
+  <div class="notice" role="status"><strong>{{ status_banner.heading }}.</strong>{% if status_banner.note %} {{ status_banner.note }}{% endif %}</div>
+  {%- elsif status_note %}
+  <p class="status-note">{{ status_note }}</p>
+  {%- endif %}
+  {%- if image %}
+  <figure class="event-cover">
+    <img src="{{ image.url }}" alt="{{ image.alt }}"{% if image.width %} width="{{ image.width }}"{% endif %}{% if image.height %} height="{{ image.height }}"{% endif %} loading="eager" decoding="async">
+  </figure>
+  {%- endif %}
+  <dl class="fact-grid">
+    <dt>When</dt>
+    <dd><time datetime="{{ when_datetime }}">{{ when_label }}</time>{% if precision_note %} <span class="muted">{{ precision_note }}</span>{% endif %}{% if time_zone %} <span class="muted">{{ time_zone }}</span>{% endif %}</dd>
+    {%- if previous_starts.size > 0 %}
+    <dt>Previously</dt>
+    <dd>{% for prev in previous_starts %}{{ prev }}{% unless forloop.last %}, {% endunless %}{% endfor %}</dd>
+    {%- endif %}
+    {%- if location_physical or location_virtual %}
+    <dt>Where</dt>
+    <dd>
+      {%- if location_physical %}
+      <p>{% if location_physical.url %}<a href="{{ location_physical.url }}" rel="noopener">{{ location_physical.name }}</a>{% else %}{{ location_physical.name }}{% endif %}{% if location_physical.tentative %} <span class="muted">(tentative)</span>{% endif %}{% if location_physical.address %}<br>{{ location_physical.address }}{% endif %}{% if location_physical.instructions %}<br><span class="muted">{{ location_physical.instructions }}</span>{% endif %}</p>
+      {%- endif %}
+      {%- if location_virtual %}
+      <p>Online{% if location_virtual.platform %} ({{ location_virtual.platform }}){% endif %}{% if location_virtual.url %}: <a href="{{ location_virtual.url }}" rel="noopener">{{ location_virtual.url }}</a>{% endif %}{% if location_virtual.status == 'tentative' %} <span class="muted">(tentative)</span>{% elsif location_virtual.status == 'to_be_announced' %} <span class="muted">(link to be announced)</span>{% endif %}{% if location_virtual.instructions %}<br><span class="muted">{{ location_virtual.instructions }}</span>{% endif %}</p>
+      {%- endif %}
+    </dd>
+    {%- endif %}
+    <dt>Organizer</dt>
+    <dd>{% if organizer.url %}<a href="{{ organizer.url }}" rel="noopener">{{ organizer.name }}</a>{% else %}{{ organizer.name }}{% endif %}</dd>
+    {%- if co_organizers.size > 0 %}
+    <dt>Co-organizers</dt>
+    <dd>{% for party in co_organizers %}{% if party.url %}<a href="{{ party.url }}" rel="noopener">{{ party.name }}</a>{% else %}{{ party.name }}{% endif %}{% unless forloop.last %}, {% endunless %}{% endfor %}</dd>
+    {%- endif %}
+    {%- if pricing_label %}
+    <dt>Pricing</dt>
+    <dd>{{ pricing_label }}</dd>
+    {%- endif %}
+  </dl>
+  {%- if registration.action or registration.status_note or registration.instructions %}
+  <div class="registration-block">
+    {%- if registration.action %}
+    <div class="event-cta" data-hide-past><a class="cta{% if registration.action.cautious %} cta-quiet{% endif %}" href="{{ registration.action.url }}" rel="noopener">{{ registration.action.label }}</a></div>
+    {%- elsif registration.status_note %}
+    <p class="registration-state"{% if registration.status_hide_past %} data-hide-past{% endif %}>{{ registration.status_note }}</p>
+    {%- endif %}
+    {%- if registration.instructions %}
+    <p class="registration-instructions">{{ registration.instructions }}</p>
+    {%- endif %}
+  </div>
+  {%- endif %}
+  {%- if description_paragraphs.size > 0 %}
+  <div class="prose">
+    {%- for para in description_paragraphs %}
+    <p>{% for line in para %}{{ line }}{% unless forloop.last %}<br>{% endunless %}{% endfor %}</p>
+    {%- endfor %}
+  </div>
+  {%- endif %}
+  {%- if tickets.size > 0 %}
+  <section>
+    <h2>Tickets</h2>
+    <ul class="ticket-list">
+      {%- for tk in tickets %}
+      <li class="ticket-item">
+        <div class="ticket-row">
+          <span class="ticket-name">{% if tk.link_active and tk.url %}<span data-hide-past><a href="{{ tk.url }}" rel="noopener">{{ tk.name }}</a></span><span data-show-past hidden>{{ tk.name }}</span>{% else %}{{ tk.name }}{% endif %}</span>
+          {%- if tk.price or tk.availability %}
+          <span class="ticket-details">{% if tk.price %}<span class="ticket-price">{{ tk.price }}</span>{% endif %}{% if tk.availability %}<span class="ticket-availability">{{ tk.availability }}</span>{% endif %}</span>
+          {%- endif %}
+        </div>
+        {%- if tk.description %}
+        <p class="ticket-description">{{ tk.description }}</p>
+        {%- endif %}
+      </li>
+      {%- endfor %}
+    </ul>
+  </section>
+  {%- endif %}
+  {%- if tags.size > 0 %}
+  <ul class="tag-list" aria-label="Tags">
+    {%- for tag in tags %}
+    <li class="tag-item">{{ tag }}</li>
+    {%- endfor %}
+  </ul>
+  {%- endif %}
+  <nav class="resource-bar" aria-label="Event resources">
+    {%- if event_url %}
+    <a href="{{ event_url }}" rel="noopener">Event page</a>
+    {%- endif %}
+    <a href="./event.openajang.json">Event data (OpenAjang JSON)</a>
+    {%- if has_calendar %}
+    <a href="./event.ics">Add to calendar</a>
+    {%- endif %}
+  </nav>
+</main>
+<footer class="site-footer">
+  <p>Listed by {% if listed_by.url %}<a href="{{ listed_by.url }}" rel="noopener">{{ listed_by.name }}</a>{% else %}{{ listed_by.name }}{% endif %}. Event details come from the OpenAjang document linked above.</p>
+  {%- if footer_note_paragraphs.size > 0 %}
+  <div class="footer-note">
+    {%- for para in footer_note_paragraphs %}
+    <p>{% for line in para %}{{ line }}{% unless forloop.last %}<br>{% endunless %}{% endfor %}</p>
+    {%- endfor %}
+  </div>
+  {%- endif %}
+  {%- if feed_href %}
+  <div class="footer-links">
+    <a href="{{ feed_href }}">Atom feed</a>
+  </div>
+  {%- endif %}
+</footer>
+{% endblock %}

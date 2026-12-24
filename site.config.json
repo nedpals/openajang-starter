@@ -1,0 +1,14 @@
+{
+  "base_url": "https://example-community.github.io/community-events/",
+  "title": "Example Community Events",
+  "description": "Meetups, workshops, and build nights from Example Community.",
+  "organization": {
+    "name": "Example Community",
+    "url": "https://example-community.org"
+  },
+  "feed": {
+    "id": "https://example-community.github.io/community-events/events.atom",
+    "path": "events.atom"
+  },
+  "language": "en"
+}

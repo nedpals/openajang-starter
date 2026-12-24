@@ -1,0 +1,26 @@
+<li class="event-row{% if event.image %} has-image{% endif %}" data-start="{{ event.start }}" data-end="{{ event.end }}" data-end-known="{{ event.end_known }}" data-slug="{{ event.slug }}">
+  <div class="date-badge" aria-hidden="true">
+    <span class="date-badge-month">{{ event.date_badge.month }}</span>
+    <span class="date-badge-day">{{ event.date_badge.day }}</span>
+    <span class="date-badge-weekday">{{ event.date_badge.weekday }}</span>
+  </div>
+  <div class="event-row-body">
+    <h3 class="event-row-title"><a href="{{ event.href }}">{{ event.title }}</a>{% if event.badge.kind == 'alert' %}<span class="badge alert">{{ event.badge.label }}</span>{% elsif event.badge.kind == 'completed' %}<span class="badge">{{ event.badge.label }}</span>{% else %}<span class="badge{% if event.badge.label == 'Happening now' %} live{% endif %}" data-timing{% if event.badge.hidden %} hidden{% endif %}>{{ event.badge.label }}</span>{% endif %}</h3>
+    <p class="event-when"><time datetime="{{ event.when_datetime }}">{{ event.when_label }}</time>{% if event.precision_note %} <span class="muted">{{ event.precision_note }}</span>{% endif %}</p>
+    {%- if event.where or event.pricing_label %}
+    <div class="event-meta">
+      {%- if event.where %}
+      <span>{{ event.where }}</span>
+      {%- endif %}
+      {%- if event.pricing_label %}
+      <span class="pill">{{ event.pricing_label }}</span>
+      {%- endif %}
+    </div>
+    {%- endif %}
+  </div>
+  {%- if event.image %}
+  <a class="event-thumb-link" href="{{ event.href }}" tabindex="-1" aria-hidden="true">
+    <img class="event-thumb" src="{{ event.image.url }}" alt="{{ event.image.alt }}"{% if event.image.width %} width="{{ event.image.width }}"{% endif %}{% if event.image.height %} height="{{ event.image.height }}"{% endif %} loading="lazy" decoding="async">
+  </a>
+  {%- endif %}
+</li>
