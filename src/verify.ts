@@ -1,11 +1,11 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { eventId } from '@openajang/core';
+import { eventId, MEDIA_TYPE } from '@openajang/core';
 import { discoverAtomFeeds } from '@openajang/feeds';
-import { parseAtomFeed, toUtcSeconds } from '@openajang/feeds/pure';
+import { FeedParseError, parseAtomFeed, toUtcSeconds } from '@openajang/feeds/pure';
 import type { FeedIssue, ParsedAtomFeed } from '@openajang/feeds/pure';
-import { fetchSafeResource, resolveOpenAjang } from '@openajang/resolver/node';
+import { fetchSafeResource, resolveOpenAjang, ResolverSecurityError } from '@openajang/resolver/node';
 import stringify from 'safe-stable-stringify';
 import { calendarPath, feedPath, loadConfig } from './config.ts';
 import { eventCalendar, renderCalendar } from './calendar.ts';
@@ -24,12 +24,30 @@ export interface VerifyOptions {
   delayMs?: number;
 }
 
+const NON_RETRYABLE_FEED_ERRORS = new Set([
+  'ERR_INVALID_LIMIT',
+  'ERR_INVALID_URL',
+  'ERR_XML_TOO_LARGE',
+  'ERR_DOCTYPE_FORBIDDEN',
+  'ERR_UNKNOWN_ENTITY',
+  'ERR_UNSUPPORTED_ENCODING',
+  'ERR_XML_DEPTH_EXCEEDED',
+  'ERR_NAMESPACE_LIMIT_EXCEEDED'
+]);
+
+function isNonRetryable(err: unknown): boolean {
+  if (err instanceof FeedParseError) return NON_RETRYABLE_FEED_ERRORS.has(err.code);
+  // Resolver reports request timeouts as ResolverSecurityError; keep those retryable.
+  if (err instanceof ResolverSecurityError) return !err.message.startsWith('Request timed out');
+  return false;
+}
+
 async function retry<T>(fn: () => Promise<T>, { tries = 6, delayMs = 1000 }: VerifyOptions): Promise<T> {
   for (let i = 1; ; i++) {
     try {
       return await fn();
     } catch (e) {
-      if (i >= tries) throw e;
+      if (i >= tries || isNonRetryable(e)) throw e;
       await sleep(delayMs * i);
     }
   }
@@ -87,7 +105,7 @@ export async function verify(baseUrl: string, root: string, options: VerifyOptio
     } catch (e) {
       say('FAIL', `${slug}: ${errText(e)}`);
     }
-    const cors = await fetchSafeResource(jsonUrl, { allowPrivateIps, accept: 'application/json' }).catch(() => null);
+    const cors = await fetchSafeResource(jsonUrl, { allowPrivateIps, accept: `${MEDIA_TYPE}, application/json;q=0.9` }).catch(() => null);
     const corsOrigin = cors?.headers['access-control-allow-origin'];
     if (corsOrigin) say('info', `${slug}: Access-Control-Allow-Origin: ${corsOrigin}`);
     else say('warn', `${slug}: no Access-Control-Allow-Origin header; browser-based consumers cannot read it`);
@@ -126,16 +144,18 @@ export async function verify(baseUrl: string, root: string, options: VerifyOptio
 
     try {
       const indexUrl = new URL(baseUrl).href;
-      const res = await retry(async () => {
+      await retry(async () => {
         const r = await fetchSafeResource(indexUrl, { allowPrivateIps, accept: 'text/html' });
         if (!isOk(r.status)) throw new Error(`HTTP ${r.status}`);
+        const advertised = discoverAtomFeeds(r.text, r.url);
+        if (!advertised.some((link) => link.url === feedUrl)) {
+          throw new Error(`does not advertise Atom feed ${feedUrl} for autodiscovery`);
+        }
         return r;
       }, options);
-      const advertised = discoverAtomFeeds(res.text, res.url);
-      if (advertised.some((link) => link.url === feedUrl)) say('ok', `index page advertises Atom feed for autodiscovery (${feedUrl})`);
-      else say('FAIL', `index page does not advertise Atom feed ${feedUrl} for autodiscovery`);
+      say('ok', `index page advertises Atom feed for autodiscovery (${feedUrl})`);
     } catch (e) {
-      say('FAIL', `index page: ${new URL(baseUrl).href} ${(e as Error).message}`);
+      say('FAIL', `index page: ${new URL(baseUrl).href} ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 
@@ -190,7 +210,7 @@ function feedProblems(config: SiteConfig, events: LoadedEvent[], feed: ParsedAto
     }
   }
   const expectedFeedUpdated = feedUpdated(config, events);
-  if (events.length && feed.updated !== expectedFeedUpdated) problems.push(`feed updated is ${feed.updated ?? 'missing'}, expected ${expectedFeedUpdated}`);
+  if ((events.length || config.feed.updated_at) && feed.updated !== expectedFeedUpdated) problems.push(`feed updated is ${feed.updated ?? 'missing'}, expected ${expectedFeedUpdated}`);
   return problems;
 }
 

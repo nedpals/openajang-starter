@@ -14,10 +14,11 @@ import { verify } from '../src/verify.ts';
 const fixture = () => project({ 'community-meetup-2026': doc({ id: 'urn:uuid:6f1c2a4e-3b7d-4c58-9a21-5d0e8b7a1f34', updated_at: '2026-10-30T08:00:00Z', location: { type: 'physical', physical: { name: 'Example Co-working Space' } } }) });
 const fast = { tries: 2, delayMs: 10 };
 
-async function serve(dir: string, jsonType?: string): Promise<{ server: Server; url: string }> {
+async function serve(dir: string, overrides?: { jsonType?: string; feedType?: string }): Promise<{ server: Server; url: string }> {
   const files = sirv(dir, { dev: true });
   const server = createServer((req, res) => {
-    if (jsonType && req.url?.endsWith('.json')) res.setHeader('content-type', jsonType);
+    if (overrides?.jsonType && req.url?.endsWith('.json')) res.setHeader('content-type', overrides.jsonType);
+    if (overrides?.feedType && req.url?.endsWith('.atom')) res.setHeader('content-type', overrides.feedType);
     files(req, res);
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -39,7 +40,7 @@ test('verify passes against a correctly served build and fails on wrong JSON typ
     good.server.close();
   }
 
-  const bad = await serve(outDir, 'text/plain');
+  const bad = await serve(outDir, { jsonType: 'text/plain' });
   try {
     const r = await verify(bad.url, root, fast);
     assert.equal(r.ok, false);
@@ -161,6 +162,71 @@ test('verify reports feed warnings, requires HTML feed autodiscovery, and reject
     s.server.close();
   }
   await writeFile(indexFile, originalIndex);
+});
+
+test('verify handles feed Content-Type rules, unusable entries, lagging autodiscovery, and fast-fails security XML errors', async () => {
+  const root = await fixture();
+  const outDir = await mkdtemp(join(tmpdir(), 'oa-dist-'));
+  await build(root, { outDir });
+  const feedFile = join(outDir, 'events.atom');
+  const originalFeed = await readFile(feedFile, 'utf8');
+  const indexFile = join(outDir, 'index.html');
+  const originalIndex = await readFile(indexFile, 'utf8');
+
+  // application/xml warns; non-XML fails.
+  let s = await serve(outDir, { feedType: 'application/xml; charset=utf-8' });
+  try {
+    const r = await verify(s.url, root, fast);
+    assert.ok(r.ok, r.lines.join('\n'));
+    assert.ok(r.lines.some((l) => l.startsWith('warn') && l.includes('application/xml, expected application/atom+xml')), r.lines.join('\n'));
+  } finally {
+    s.server.close();
+  }
+
+  s = await serve(outDir, { feedType: 'text/plain' });
+  try {
+    const r = await verify(s.url, root, fast);
+    assert.equal(r.ok, false);
+    assert.ok(r.lines.some((l) => l.startsWith('FAIL') && l.includes('text/plain') && l.includes('application/atom+xml')), r.lines.join('\n'));
+  } finally {
+    s.server.close();
+  }
+
+  // Entry with no typed OpenAjang document link is unusable and fails verification.
+  await writeFile(feedFile, originalFeed.replace(/ {4}<link rel="alternate" type="application\/vnd\.openajang\+json"[^>]*\/>\n/, ''));
+  s = await serve(outDir);
+  try {
+    const r = await verify(s.url, root, fast);
+    assert.equal(r.ok, false);
+    assert.ok(r.lines.some((l) => l.startsWith('FAIL feed') && l.includes('not usable')), r.lines.join('\n'));
+  } finally {
+    s.server.close();
+  }
+
+  // DOCTYPE fails immediately without sleeping through retry backoff.
+  await writeFile(feedFile, '<!DOCTYPE feed><feed xmlns="http://www.w3.org/2005/Atom"/>');
+  s = await serve(outDir);
+  try {
+    const start = Date.now();
+    const r = await verify(s.url, root, { tries: 4, delayMs: 2000 });
+    assert.equal(r.ok, false);
+    assert.ok(Date.now() - start < 1500, 'non-retryable DOCTYPE error should not wait through retries');
+    assert.ok(r.lines.some((l) => l.startsWith('FAIL feed') && l.includes('DOCTYPE')), r.lines.join('\n'));
+  } finally {
+    s.server.close();
+  }
+  await writeFile(feedFile, originalFeed);
+
+  // Index autodiscovery retries until a lagging deploy catches up.
+  await writeFile(indexFile, originalIndex.replace(/<link rel="alternate" type="application\/atom\+xml"[^>]*>\n?/, ''));
+  s = await serve(outDir);
+  setTimeout(() => void writeFile(indexFile, originalIndex), 80);
+  try {
+    const r = await verify(s.url, root, { tries: 6, delayMs: 60 });
+    assert.ok(r.ok, r.lines.join('\n'));
+  } finally {
+    s.server.close();
+  }
 });
 
 test('verify checks the calendar files and fails when they are stale or missing', async () => {
