@@ -339,6 +339,175 @@ test('full Open Graph, Twitter Cards, and conservative canonical rules', () => {
   assert.match(external, /<meta name="twitter:card" content="summary">/);
 });
 
+test('registration deadlines render as independent instants with a cautious notice on conflict', () => {
+  const notYetOpen = renderEventPage(
+    config,
+    make('soon-window', {
+      ends_at: '2026-12-05T20:00:00+08:00',
+      registration: {
+        required: true,
+        status: 'not_yet_open',
+        opens_at: '2026-11-10T09:00:00+08:00',
+        closes_at: '2026-11-20T23:59:00+08:00'
+      }
+    }),
+    now
+  );
+  assert.match(notYetOpen, /Registration not yet open\./);
+  assert.match(notYetOpen, /Registration opens <time datetime="2026-11-10T09:00:00\+08:00">[^<]*Nov 10, 2026[^<]*<\/time>\./);
+  assert.match(notYetOpen, /Closes <time datetime="2026-11-20T23:59:00\+08:00">[^<]*Nov 20, 2026[^<]*<\/time>\./);
+  assert.ok(!notYetOpen.includes('registration-caution'));
+
+  const open = renderEventPage(
+    config,
+    make('open-window', {
+      ends_at: '2026-12-05T20:00:00+08:00',
+      registration: {
+        required: true,
+        status: 'open',
+        opens_at: '2026-10-01T09:00:00+08:00',
+        closes_at: '2026-11-10T23:59:00+08:00',
+        url: 'https://example.org/reg'
+      }
+    }),
+    now
+  );
+  assert.match(open, /class="cta"/);
+  assert.match(open, /Registration opens <time datetime="2026-10-01T09:00:00\+08:00">/);
+  assert.match(open, /Closes <time datetime="2026-11-10T23:59:00\+08:00">/);
+  assert.ok(!open.includes('registration-caution'));
+
+  const conflict = renderEventPage(
+    config,
+    make('conflict-window', {
+      ends_at: '2026-12-05T20:00:00+08:00',
+      registration: { required: true, status: 'open', closes_at: '2026-10-01T00:00:00Z', url: 'https://example.org/reg' }
+    }),
+    now
+  );
+  assert.match(conflict, /cta-quiet/);
+  assert.match(conflict, /class="registration-caution"/);
+  assert.match(conflict, /Closes <time datetime="2026-10-01T00:00:00Z">/);
+});
+
+test('ticket links follow availability and sales window rules, pricing, and seller details', () => {
+  const active = renderEventPage(
+    config,
+    make('tickets-active', {
+      ends_at: '2026-12-05T20:00:00+08:00',
+      tickets: [
+        {
+          id: 'free',
+          name: 'Member',
+          description: 'Bring your member card.',
+          price: { amount: '0.00', currency: 'PHP' },
+          availability: 'available',
+          url: 'https://tickets.example/member',
+          sales_start: '2026-10-01T09:00:00+08:00',
+          sales_end: '2026-11-13T18:00:00+08:00',
+          seller: { name: 'Ticket Co', url: 'https://tickets.example/', email: 'help@tickets.example', phone: '+1 555 0100' }
+        },
+        { id: 'paid', name: 'Standard', price: { amount: '750.00', currency: 'PHP' }, availability: 'limited' }
+      ]
+    }),
+    now
+  );
+  assert.match(active, /<span class="ticket-price">Free<\/span>/);
+  assert.match(active, /<span class="ticket-price">750\.00 PHP<\/span>/);
+  assert.match(active, /<span data-hide-past><a class="ticket-link" href="https:\/\/tickets\.example\/member" rel="noopener">Get ticket<\/a><\/span>/);
+  assert.match(active, /Sales start <time datetime="2026-10-01T09:00:00\+08:00">/);
+  assert.match(active, /Sales end <time datetime="2026-11-13T18:00:00\+08:00">/);
+  assert.match(active, /Sold by <a href="https:\/\/tickets\.example\/" rel="noopener">Ticket Co<\/a> <a href="mailto:help@tickets\.example">help@tickets\.example<\/a> <a href="tel:\+15550100">\+1 555 0100<\/a>/);
+
+  const decimalZero = renderEventPage(
+    config,
+    make('ticket-zero', { ends_at: '2026-12-05T20:00:00+08:00', tickets: [{ id: 'z', name: 'Zero', price: { amount: '0.0', currency: 'USD' } }] }),
+    now
+  );
+  assert.match(decimalZero, /<span class="ticket-price">Free<\/span>/);
+
+  const unavailable = renderEventPage(
+    config,
+    make('ticket-states', {
+      ends_at: '2026-12-05T20:00:00+08:00',
+      tickets: [
+        { id: 'sold', name: 'Sold out tier', availability: 'sold_out', url: 'https://tickets.example/sold' },
+        { id: 'gone', name: 'Unavailable tier', availability: 'unavailable', url: 'https://tickets.example/gone' },
+        { id: 'future', name: 'Future tier', availability: 'available', sales_start: '2026-12-01T00:00:00Z', url: 'https://tickets.example/future' }
+      ]
+    }),
+    now
+  );
+  assert.ok(!unavailable.includes('href="https://tickets.example/sold"'));
+  assert.ok(!unavailable.includes('href="https://tickets.example/gone"'));
+  assert.ok(!unavailable.includes('href="https://tickets.example/future"'));
+  assert.match(unavailable, /sold out/);
+  assert.match(unavailable, /Sales start <time datetime="2026-12-01T00:00:00Z">/);
+
+  const elapsed = renderEventPage(
+    config,
+    make('ticket-elapsed', {
+      ends_at: '2026-12-05T20:00:00+08:00',
+      tickets: [
+        { id: 'old', name: 'Elapsed tier', availability: 'available', sales_end: '2026-10-01T00:00:00Z', url: 'https://tickets.example/old' },
+        { id: 'bad', name: 'Invalid tier', availability: 'unknown', sales_start: '2026-10-01T00:00:00Z', sales_end: '2026-10-01T00:00:00Z', url: 'https://tickets.example/bad' }
+      ]
+    }),
+    now
+  );
+  assert.match(elapsed, /<a class="ticket-link ticket-link-cautious" href="https:\/\/tickets\.example\/old" rel="noopener">View ticket details<\/a>/);
+  assert.match(elapsed, /class="ticket-notice">The published sales window has ended\./);
+  assert.match(elapsed, /<a class="ticket-link ticket-link-cautious" href="https:\/\/tickets\.example\/bad" rel="noopener">View ticket details<\/a>/);
+  assert.match(elapsed, /class="ticket-notice">The published sales window is invalid\./);
+  assert.ok(!elapsed.includes('>Get ticket<'));
+
+  const cancelled = renderEventPage(
+    config,
+    make('ticket-cancelled', {
+      status: 'cancelled',
+      tickets: [{ id: 'ga', name: 'GA', availability: 'available', url: 'https://tickets.example/ga' }]
+    }),
+    now
+  );
+  assert.ok(!cancelled.includes('href="https://tickets.example/ga"'));
+});
+
+test('event page renders event language, publisher, series, same_as, and validated party contacts', () => {
+  const html = renderEventPage(
+    config,
+    make('details', {
+      language: 'fil',
+      organizer: { name: 'Org', url: 'https://org.example', email: 'hello@org.example', phone: '+63 917 555 0100' },
+      co_organizers: [{ name: 'Partner', email: 'not@valid?subject=open' }],
+      publisher: { name: 'Directory', url: 'https://dir.example', email: 'ops@dir.example', phone: 'call us' },
+      series: { id: 'urn:uuid:7c9e6679-7425-40de-944b-e07fc1f90ae7', title: 'Davao Build Nights', url: 'https://events.example/series' },
+      same_as: ['https://luma.example/event', 'javascript:alert(1)', 'https://meetup.example/event']
+    }),
+    now
+  );
+  assert.match(html, /<article class="event-content" lang="fil">/);
+  assert.match(html, /<a href="mailto:hello@org\.example">hello@org\.example<\/a>/);
+  assert.match(html, /<a href="tel:\+639175550100">\+63 917 555 0100<\/a>/);
+  assert.match(html, /<dt>Co-organizers<\/dt>\s*<dd>Partner<\/dd>/);
+  assert.ok(!html.includes('not@valid?subject=open'));
+  assert.match(html, /<dt>Publisher<\/dt>\s*<dd><a href="https:\/\/dir\.example\/" rel="noopener">Directory<\/a> <a href="mailto:ops@dir\.example">ops@dir\.example<\/a><\/dd>/);
+  assert.ok(!html.includes('call us'));
+  assert.match(html, /<dt>Series<\/dt>\s*<dd><a href="https:\/\/events\.example\/series" rel="noopener">Davao Build Nights<\/a><\/dd>/);
+  assert.ok(!html.includes('urn:uuid:7c9e6679-7425-40de-944b-e07fc1f90ae7'));
+  assert.match(html, /<dt>Also listed on<\/dt>\s*<dd><a href="https:\/\/luma\.example\/event" rel="noopener">https:\/\/luma\.example\/event<\/a>, <a href="https:\/\/meetup\.example\/event" rel="noopener">https:\/\/meetup\.example\/event<\/a><\/dd>/);
+  assert.ok(!html.includes('javascript:'));
+
+  const fallback = renderEventPage(
+    config,
+    make('series-fallback', { series: { id: 'urn:uuid:11111111-1111-4111-8111-111111111111', url: 'javascript:alert(1)' } }),
+    now
+  );
+  assert.match(fallback, /<dt>Series<\/dt>\s*<dd>Series<\/dd>/);
+  assert.ok(!fallback.includes('urn:uuid:11111111'));
+  assert.ok(!fallback.includes('javascript:'));
+  assert.ok(!fallback.includes('event-content" lang'));
+});
+
 test('custom templates/ override in root directory works', async () => {
   const root = await mkdtemp(join(tmpdir(), 'oa-tpl-'));
   await mkdir(join(root, 'templates'), { recursive: true });
