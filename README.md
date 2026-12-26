@@ -37,9 +37,9 @@ If an event's `image.url` points to a path under `images/` on your site and that
 
 ### Event page display
 
-Event pages show optional document fields when they are present: the event `language`, the `publisher` as a separate row, the `series` title with a link only when `series.url` is safe, `same_as` links under "Also listed on", and validated contact links for parties. None of those contacts replace the organizer section or the site's "Listed by" footer.
+Event pages show optional document fields when they are present: the event `language`, the `publisher` as a separate row, the `series` title with a link only when `series.url` is safe, `same_as` links under "Also listed on", and validated contact links for parties. The publisher and contact links stay separate from the organizer section and the site's "Listed by" footer.
 
-Registration deadlines and ticket sales windows appear as separate `<time>` elements. When a published registration status conflicts with its deadline or the ticket sales window is elapsed or invalid, the page shows a cautious link and a notice instead of an active button. Cancelled, past, sold-out, unavailable, and not-yet-on-sale tickets have no purchase link. Decimal zero prices such as `0.00` display as Free, and ticket sellers appear with the ticket details they publish.
+Registration deadlines and ticket sales windows appear as separate `<time>` elements. If a registration status conflicts with its deadline, or a ticket sales window has elapsed or is invalid, the page shows a cautious link and a notice instead of an active button. Cancelled and past events, sold-out and unavailable tickets, and tickets before their sales start have no purchase link. Decimal zero prices such as `0.00` display as Free, and ticket sellers appear with the ticket details they publish.
 
 ## How people subscribe
 

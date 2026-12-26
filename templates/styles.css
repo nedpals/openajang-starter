@@ -512,6 +512,15 @@ time,
   margin-top: 0.55rem;
 }
 
+.party-contact {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.65rem;
+  margin-left: 0.35rem;
+  max-width: 100%;
+}
+
 /* Registration CTA */
 .registration-block {
   margin: 1.5rem 0 1.75rem;
@@ -643,7 +652,6 @@ time,
 .ticket-availability {
   color: var(--muted);
   font-size: 0.86rem;
-  text-transform: capitalize;
 }
 
 .ticket-link {

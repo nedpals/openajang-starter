@@ -44,14 +44,14 @@
     </dd>
     {%- endif %}
     <dt>Organizer</dt>
-    <dd>{% if organizer.url %}<a href="{{ organizer.url }}" rel="noopener">{{ organizer.name }}</a>{% else %}{{ organizer.name }}{% endif %}{% if organizer.email %} <a href="{{ organizer.email.href }}">{{ organizer.email.label }}</a>{% endif %}{% if organizer.phone %} <a href="{{ organizer.phone.href }}">{{ organizer.phone.label }}</a>{% endif %}</dd>
+    <dd>{% if organizer.url %}<a href="{{ organizer.url }}" rel="noopener">{{ organizer.name }}</a>{% else %}{{ organizer.name }}{% endif %}{% if organizer.email or organizer.phone %}<span class="party-contact">{% if organizer.email %}<a href="{{ organizer.email.href }}">{{ organizer.email.label }}</a>{% endif %}{% if organizer.phone %}<a href="{{ organizer.phone.href }}">{{ organizer.phone.label }}</a>{% endif %}</span>{% endif %}</dd>
     {%- if co_organizers.size > 0 %}
     <dt>Co-organizers</dt>
-    <dd>{% for party in co_organizers %}{% if party.url %}<a href="{{ party.url }}" rel="noopener">{{ party.name }}</a>{% else %}{{ party.name }}{% endif %}{% if party.email %} <a href="{{ party.email.href }}">{{ party.email.label }}</a>{% endif %}{% if party.phone %} <a href="{{ party.phone.href }}">{{ party.phone.label }}</a>{% endif %}{% unless forloop.last %}, {% endunless %}{% endfor %}</dd>
+    <dd>{% for party in co_organizers %}{% if party.url %}<a href="{{ party.url }}" rel="noopener">{{ party.name }}</a>{% else %}{{ party.name }}{% endif %}{% if party.email or party.phone %}<span class="party-contact">{% if party.email %}<a href="{{ party.email.href }}">{{ party.email.label }}</a>{% endif %}{% if party.phone %}<a href="{{ party.phone.href }}">{{ party.phone.label }}</a>{% endif %}</span>{% endif %}{% unless forloop.last %}, {% endunless %}{% endfor %}</dd>
     {%- endif %}
     {%- if publisher %}
     <dt>Publisher</dt>
-    <dd>{% if publisher.url %}<a href="{{ publisher.url }}" rel="noopener">{{ publisher.name }}</a>{% else %}{{ publisher.name }}{% endif %}{% if publisher.email %} <a href="{{ publisher.email.href }}">{{ publisher.email.label }}</a>{% endif %}{% if publisher.phone %} <a href="{{ publisher.phone.href }}">{{ publisher.phone.label }}</a>{% endif %}</dd>
+    <dd>{% if publisher.url %}<a href="{{ publisher.url }}" rel="noopener">{{ publisher.name }}</a>{% else %}{{ publisher.name }}{% endif %}{% if publisher.email or publisher.phone %}<span class="party-contact">{% if publisher.email %}<a href="{{ publisher.email.href }}">{{ publisher.email.label }}</a>{% endif %}{% if publisher.phone %}<a href="{{ publisher.phone.href }}">{{ publisher.phone.label }}</a>{% endif %}</span>{% endif %}</dd>
     {%- endif %}
     {%- if series %}
     <dt>Series</dt>
@@ -110,7 +110,7 @@
         <p class="ticket-notice">{{ tk.notice }}</p>
         {%- endif %}
         {%- if tk.seller %}
-        <p class="ticket-seller">Sold by {% if tk.seller.url %}<a href="{{ tk.seller.url }}" rel="noopener">{{ tk.seller.name }}</a>{% else %}{{ tk.seller.name }}{% endif %}{% if tk.seller.email %} <a href="{{ tk.seller.email.href }}">{{ tk.seller.email.label }}</a>{% endif %}{% if tk.seller.phone %} <a href="{{ tk.seller.phone.href }}">{{ tk.seller.phone.label }}</a>{% endif %}</p>
+        <p class="ticket-seller">Sold by {% if tk.seller.url %}<a href="{{ tk.seller.url }}" rel="noopener">{{ tk.seller.name }}</a>{% else %}{{ tk.seller.name }}{% endif %}{% if tk.seller.email or tk.seller.phone %}<span class="party-contact">{% if tk.seller.email %}<a href="{{ tk.seller.email.href }}">{{ tk.seller.email.label }}</a>{% endif %}{% if tk.seller.phone %}<a href="{{ tk.seller.phone.href }}">{{ tk.seller.phone.label }}</a>{% endif %}</span>{% endif %}</p>
         {%- endif %}
         {%- if tk.description %}
         <p class="ticket-description">{{ tk.description }}</p>

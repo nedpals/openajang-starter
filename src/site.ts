@@ -325,7 +325,7 @@ function buildRegistrationVM(ev: OpenAjangEvent, now: Date, lang: string | undef
     status_note: statusNote,
     status_hide_past: statusHidePast,
     cautious_notice: policy.cautious
-      ? 'The published registration details may be outdated or contradict the registration state. Check the registration page before relying on this information.'
+      ? 'The registration status and deadlines disagree. Check the registration page before continuing.'
       : null,
     opens_at: formatInstant(ev.registration?.opens_at, lang),
     closes_at: formatInstant(ev.registration?.closes_at, lang),
@@ -395,7 +395,10 @@ export function renderEventPage(config: SiteConfig, e: LoadedEvent, now: Date, r
   const tickets = (ev.tickets ?? []).map((tk) => {
     const url = safeHref(tk.url);
     const price = tk.price ? (ZERO_DECIMAL_RE.test(tk.price.amount) ? 'Free' : `${tk.price.amount} ${tk.price.currency}`) : null;
-    const availability = tk.availability && tk.availability !== 'unknown' ? tk.availability.replaceAll('_', ' ') : null;
+    const availability =
+      tk.availability && tk.availability !== 'unknown'
+        ? tk.availability.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase())
+        : null;
     const startMs = tk.sales_start ? Date.parse(tk.sales_start) : null;
     const endMs = tk.sales_end ? Date.parse(tk.sales_end) : null;
     const invalidWindow =
@@ -413,8 +416,8 @@ export function renderEventPage(config: SiteConfig, e: LoadedEvent, now: Date, r
         if (invalidWindow || elapsedEnd) {
           link = { url, label: 'View ticket details', cautious: true };
           notice = invalidWindow
-            ? 'The published sales window is invalid. Check the ticket page before relying on this information.'
-            : 'The published sales window has ended. Check the ticket page for the latest information.';
+            ? 'The sales window dates are invalid. Check the ticket page for the latest information.'
+            : 'The sales window has ended. Check the ticket page for the latest information.';
         } else {
           link = { url, label: 'Get ticket', cautious: false };
         }

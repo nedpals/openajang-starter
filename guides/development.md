@@ -119,7 +119,7 @@ After publishing, keep any explicitly configured `feed.id` unchanged.
 
 ## Templates and styles
 
-HTML pages are rendered with [LiquidJS](https://liquidjs.com/) from `templates/` (`layout.liquid`, `index.liquid`, `event.liquid`, and `partials/event-card.liquid`) with auto-escaping enabled. The event template shows optional registration deadlines, ticket sales windows and seller details, publisher, series, `same_as` links, and party contact links as described in [event page display](reference.md#event-page-display).
+HTML pages are rendered with [LiquidJS](https://liquidjs.com/) from `templates/` (`layout.liquid`, `index.liquid`, `event.liquid`, and `partials/event-card.liquid`) with auto-escaping enabled. The event template shows optional registration deadlines, ticket sales windows, seller details, publisher, series, `same_as` links, and party contact links as described in [event page display](reference.md#event-page-display).
 
 Styling lives in `templates/styles.css` as CSS custom properties for surface, ink, muted text, borders, accent colors, typography, and dark mode. There are no external font requests.
 

@@ -417,7 +417,7 @@ test('ticket links follow availability and sales window rules, pricing, and sell
   assert.match(active, /<span data-hide-past><a class="ticket-link" href="https:\/\/tickets\.example\/member" rel="noopener">Get ticket<\/a><\/span>/);
   assert.match(active, /Sales start <time datetime="2026-10-01T09:00:00\+08:00">/);
   assert.match(active, /Sales end <time datetime="2026-11-13T18:00:00\+08:00">/);
-  assert.match(active, /Sold by <a href="https:\/\/tickets\.example\/" rel="noopener">Ticket Co<\/a> <a href="mailto:help@tickets\.example">help@tickets\.example<\/a> <a href="tel:\+15550100">\+1 555 0100<\/a>/);
+  assert.match(active, /Sold by <a href="https:\/\/tickets\.example\/" rel="noopener">Ticket Co<\/a><span class="party-contact"><a href="mailto:help@tickets\.example">help@tickets\.example<\/a><a href="tel:\+15550100">\+1 555 0100<\/a><\/span><\/p>/);
 
   const decimalZero = renderEventPage(
     config,
@@ -441,7 +441,7 @@ test('ticket links follow availability and sales window rules, pricing, and sell
   assert.ok(!unavailable.includes('href="https://tickets.example/sold"'));
   assert.ok(!unavailable.includes('href="https://tickets.example/gone"'));
   assert.ok(!unavailable.includes('href="https://tickets.example/future"'));
-  assert.match(unavailable, /sold out/);
+  assert.match(unavailable, /Sold out/);
   assert.match(unavailable, /Sales start <time datetime="2026-12-01T00:00:00Z">/);
 
   const elapsed = renderEventPage(
@@ -456,9 +456,9 @@ test('ticket links follow availability and sales window rules, pricing, and sell
     now
   );
   assert.match(elapsed, /<a class="ticket-link ticket-link-cautious" href="https:\/\/tickets\.example\/old" rel="noopener">View ticket details<\/a>/);
-  assert.match(elapsed, /class="ticket-notice">The published sales window has ended\./);
+  assert.match(elapsed, /class="ticket-notice">The sales window has ended\./);
   assert.match(elapsed, /<a class="ticket-link ticket-link-cautious" href="https:\/\/tickets\.example\/bad" rel="noopener">View ticket details<\/a>/);
-  assert.match(elapsed, /class="ticket-notice">The published sales window is invalid\./);
+  assert.match(elapsed, /class="ticket-notice">The sales window dates are invalid\./);
   assert.ok(!elapsed.includes('>Get ticket<'));
 
   const cancelled = renderEventPage(
@@ -490,7 +490,7 @@ test('event page renders event language, publisher, series, same_as, and validat
   assert.match(html, /<a href="tel:\+639175550100">\+63 917 555 0100<\/a>/);
   assert.match(html, /<dt>Co-organizers<\/dt>\s*<dd>Partner<\/dd>/);
   assert.ok(!html.includes('not@valid?subject=open'));
-  assert.match(html, /<dt>Publisher<\/dt>\s*<dd><a href="https:\/\/dir\.example\/" rel="noopener">Directory<\/a> <a href="mailto:ops@dir\.example">ops@dir\.example<\/a><\/dd>/);
+  assert.match(html, /<dt>Publisher<\/dt>\s*<dd><a href="https:\/\/dir\.example\/" rel="noopener">Directory<\/a><span class="party-contact"><a href="mailto:ops@dir\.example">ops@dir\.example<\/a><\/span><\/dd>/);
   assert.ok(!html.includes('call us'));
   assert.match(html, /<dt>Series<\/dt>\s*<dd><a href="https:\/\/events\.example\/series" rel="noopener">Davao Build Nights<\/a><\/dd>/);
   assert.ok(!html.includes('urn:uuid:7c9e6679-7425-40de-944b-e07fc1f90ae7'));
