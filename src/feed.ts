@@ -7,7 +7,8 @@ import type { LoadedEvent, SiteConfig } from './types.ts';
 function feedConfig(config: SiteConfig): AtomFeedConfig {
   const subtitle = config.description?.trim();
   const language = config.language?.trim();
-  const authorUri = config.organization.url && isValidUrl(config.organization.url) ? config.organization.url : undefined;
+  const rawAuthorUri = config.organization.url?.trim();
+  const authorUri = rawAuthorUri && isValidUrl(rawAuthorUri) ? rawAuthorUri : undefined;
   return {
     id: config.feed.id,
     title: config.title,
