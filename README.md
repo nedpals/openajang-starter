@@ -35,6 +35,12 @@ If an event's `image.url` points to a path under `images/` on your site and that
 - For a new edition of a recurring event, create a new file with a new `id`.
 - To remove an event published by mistake, delete its file and set `feed.updated_at` in `site.config.json` to the current UTC time (RFC 3339, such as `2026-11-05T08:00:00Z`). Deleting an event drops it from the feed with no notice, so cancel real events instead.
 
+### Event page display
+
+Event pages show optional document fields when they are present: the event `language`, the `publisher` as a separate row, the `series` title with a link only when `series.url` is safe, `same_as` links under "Also listed on", and validated contact links for parties. None of those contacts replace the organizer section or the site's "Listed by" footer.
+
+Registration deadlines and ticket sales windows appear as separate `<time>` elements. When a published registration status conflicts with its deadline or the ticket sales window is elapsed or invalid, the page shows a cautious link and a notice instead of an active button. Cancelled, past, sold-out, unavailable, and not-yet-on-sale tickets have no purchase link. Decimal zero prices such as `0.00` display as Free, and ticket sellers appear with the ticket details they publish.
+
 ## How people subscribe
 
 - Calendar apps can subscribe to `<base_url>events.ics` or use the index page's `webcal://` link. Google Calendar requires pasting the `https://` `.ics` address under "From URL". Each exportable event page also has an **Add to calendar** link to its own `event.ics`.
@@ -43,7 +49,7 @@ If an event's `image.url` points to a path under `images/` on your site and that
 
 ## Customization and development
 
-Use the [developer guide](guides/development.md) for local setup, configuration options, templates, and styling. Choose [GitHub CLI or giget](guides/development.md#create-your-repository) to create your copy, then use the [guided setup](guides/development.md#local-setup) to configure it.
+The site uses `@openajang/feeds` for Atom feed output, feed verification, and HTML feed autodiscovery. Use the [developer guide](guides/development.md) for local setup, configuration options, templates, and styling. Choose [GitHub CLI or giget](guides/development.md#create-your-repository) to create your copy, then use the [guided setup](guides/development.md#local-setup) to configure it.
 
 The [technical reference](guides/reference.md) covers generated files, event time labels, update checks, deployment verification, and hosting limitations.
 

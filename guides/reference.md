@@ -28,6 +28,8 @@ dist/
 
 `events.atom` is omitted when `feed.enabled` is `false`. `events.ics` and all `event.ics` files are omitted when `calendar.enabled` is `false`.
 
+The Atom feed is rendered with `@openajang/feeds` and uses its plain-text event summaries. The feed keeps every local event without a retention window or size limit. `sitemap.xml` uses the same XML escaping and UTC timestamp helpers from `@openajang/feeds/pure`.
+
 ## Time labels and unknown end times
 
 Because the pages are static, build-time labels ("Upcoming", "Happening now", "Started", and "Past") can go stale between builds. Each page embeds the event's time span, and a short inline script uses the viewer's clock to refresh labels, regroup the index, and hide registration links once an event has ended.
@@ -37,6 +39,14 @@ Without JavaScript, a `<noscript>` fallback tells visitors that status labels re
 An event with a start time and no `ends_at` has no published end, so the site avoids inventing one. After its start, it appears as "Started" under "Started (end time not published)" and moves to "Past" once `lifecycle.unknown_end_hours` (default 24) have passed. That window controls listing placement only; the page still notes that the end time is not published. Add `ends_at` to get "Happening now" and a move to "Past" at the real end time.
 
 Date-only events use the event's `time_zone` when valid. Without a valid time zone, their span widens from UTC+14 to UTC-12 so they stay conservative around day boundaries.
+
+## Event page display
+
+The event page sets the event's `language` as the `lang` attribute on its content container. Optional fields appear when the document supplies them: `publisher` has its own row, `series.title` links only through a safe `series.url`, `same_as` links appear under "Also listed on", and parties can show validated HTTP(S) `url`, `email`, and `phone` links. A `series.id` is never rendered as a link, and unsafe contact schemes are omitted.
+
+`registration.opens_at` and `registration.closes_at` render as independent `<time>` elements. When `eventActionPolicy` marks the registration state as cautious, the action becomes a quiet "View registration" link with a notice that the published details may conflict with the current state.
+
+Ticket links follow the event lifecycle and ticket state. Cancelled, postponed, completed, and past events suppress ticket purchase links; sold-out, unavailable, and not-yet-on-sale tickets also show no link. If a ticket marked available or limited has passed `sales_end`, or its sales window is invalid, the page keeps a cautious "View ticket details" link with a notice. Other tickets show a "Get ticket" link. `sales_start` and `sales_end` render as separate `<time>` elements. Decimal zero prices (`0`, `0.0`, `0.00`) display as Free, and the optional ticket seller is shown with validated contact links.
 
 ## Checking edits with check-updated
 
@@ -68,12 +78,14 @@ Each Atom entry's `updated` value is its event's `updated_at`. The feed's `updat
 
 `npm run verify [base_url]` defaults to `base_url` from `site.config.json` (it must end with `/`). For each event, it resolves the event page with [`@openajang/resolver`](https://www.npmjs.com/package/@openajang/resolver), which follows the discovery link in `<head>`, checks the JSON media type, and validates the document. Verify checks that:
 
+- the index page advertises the enabled feed in `<head>` with `rel="alternate" type="application/atom+xml"` for autodiscovery;
 - the discovered document URL is `events/<slug>/event.openajang.json`;
 - the deployed document matches the local file (reporting an older `updated_at` as a stale deploy, or naming differing fields when timestamps match);
+- the feed parses with `@openajang/feeds`'s hardened parser: parse errors, error-level issues, and unusable entries fail, and warning-level issues print as warnings;
 - the feed lists every local event with the expected `updated` time and one document link, and the feed's own `updated` matches (extra IDs in the feed print a warning);
 - `events.ics` and each exportable event's `event.ics` match a fresh build byte for byte and are served as `text/calendar` (another content type prints a warning).
 
-Each check prints `ok`, `info`, `warn`, or `FAIL`, and any `FAIL` exits 1. A missing `Access-Control-Allow-Origin` header, or a feed served as an XML type other than `application/atom+xml`, prints a warning. Checks retry for about 15 seconds (6 tries with linear backoff starting at 1 second) because a fresh Pages deploy can take a moment to propagate. The resolver blocks private IP addresses unless `base_url` uses `localhost`, `127.0.0.1`, or `[::1]`.
+All requests use `fetchSafeResource` from `@openajang/resolver`, so the index, feed, CORS, and calendar checks share the same SSRF and private-IP handling. Each check prints `ok`, `info`, `warn`, or `FAIL`, and any `FAIL` exits 1. A missing `Access-Control-Allow-Origin` header, or a feed served as an XML type other than `application/atom+xml`, prints a warning. Checks retry for about 15 seconds (6 tries with linear backoff starting at 1 second) because a fresh Pages deploy can take a moment to propagate. The resolver blocks private IP addresses unless `base_url` uses `localhost`, `127.0.0.1`, or `[::1]`.
 
 ## Limitations, iCalendar notes, and hosting
 
