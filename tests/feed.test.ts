@@ -22,6 +22,17 @@ test('atom shape, escaping, cancelled label', async () => {
   assert.equal(renderAtom(config, events), xml);
 });
 
+test('feed uses upstream metadata and plain-text event summaries', async () => {
+  const root = await project({ a: doc({ starts_at: '2026-11-03', ends_at: undefined, summary: 'A < B' }) });
+  const { events } = await loadEvents(root, config);
+  const xml = renderAtom({ ...config, description: 'Community calendar', language: 'en' }, events);
+  assert.ok(xml.includes('xml:lang="en"'));
+  assert.ok(xml.includes('<subtitle>Community calendar</subtitle>'));
+  assert.ok(xml.includes('date only; time not published'));
+  assert.ok(xml.includes('A &lt; B'));
+  assert.ok(xml.endsWith('</feed>\n'));
+});
+
 test('feed updated follows feed.updated_at so removals cannot move it backwards', async () => {
   const root = await project({
     a: doc({ updated_at: '2026-10-02T00:00:00Z' }),

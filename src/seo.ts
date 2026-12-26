@@ -1,5 +1,6 @@
 import { toSchemaOrg } from '@openajang/core/adapters';
-import { esc, feedUpdated, utcSeconds } from './feed.ts';
+import { escapeXml, toUtcSeconds } from '@openajang/feeds/pure';
+import { feedUpdated } from './feed.ts';
 import type { LoadedEvent, SiteConfig } from './types.ts';
 
 /** Collapse whitespace and truncate cleanly at a word boundary with an ellipsis. */
@@ -82,7 +83,7 @@ export function renderSitemap(config: SiteConfig, events: LoadedEvent[]): string
     `<?xml version="1.0" encoding="utf-8"?>`,
     `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
     `  <url>`,
-    `    <loc>${esc(config.base_url)}</loc>`,
+    `    <loc>${escapeXml(config.base_url)}</loc>`,
     ...(events.length > 0 || config.feed.updated_at ? [`    <lastmod>${feedUpdated(config, events)}</lastmod>`] : []),
     `  </url>`
   ];
@@ -90,8 +91,8 @@ export function renderSitemap(config: SiteConfig, events: LoadedEvent[]): string
   for (const e of sorted) {
     out.push(
       `  <url>`,
-      `    <loc>${esc(e.page_url)}</loc>`,
-      `    <lastmod>${utcSeconds(e.event.updated_at)}</lastmod>`,
+      `    <loc>${escapeXml(e.page_url)}</loc>`,
+      `    <lastmod>${toUtcSeconds(e.event.updated_at)}</lastmod>`,
       `  </url>`
     );
   }
