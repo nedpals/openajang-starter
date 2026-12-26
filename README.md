@@ -37,9 +37,7 @@ If an event's `image.url` points to a path under `images/` on your site and that
 
 ### Event page display
 
-Event pages show optional document fields when they are present: the event `language`, the `publisher` as a separate row, the `series` title with a link only when `series.url` is safe, `same_as` links under "Also listed on", and validated contact links for parties. The publisher and contact links stay separate from the organizer section and the site's "Listed by" footer.
-
-Registration deadlines and ticket sales windows appear as separate `<time>` elements. If a registration status conflicts with its deadline, or a ticket sales window has elapsed or is invalid, the page shows a cautious link and a notice instead of an active button. Cancelled and past events, sold-out and unavailable tickets, and tickets before their sales start have no purchase link. Decimal zero prices such as `0.00` display as Free, and ticket sellers appear with the ticket details they publish.
+Event pages show the event language, publisher, series, cross-posted links (`same_as`), organizer contacts, and ticket sellers when the event file includes them. Registration deadlines and ticket sales windows appear as separate timestamps. If the published status conflicts with a deadline, or a ticket sales window has ended or is invalid, the page shows a cautious "View registration" or "View ticket details" link with a notice instead of an active button. Sold-out, unavailable, and not-yet-on-sale tickets show no purchase link. Zero prices such as `0.00` display as Free.
 
 ## How people subscribe
 
@@ -49,7 +47,7 @@ Registration deadlines and ticket sales windows appear as separate `<time>` elem
 
 ## Customization and development
 
-The site uses `@openajang/feeds` for Atom feed output, feed verification, and HTML feed autodiscovery. Use the [developer guide](guides/development.md) for local setup, configuration options, templates, and styling. Choose [GitHub CLI or giget](guides/development.md#create-your-repository) to create your copy, then use the [guided setup](guides/development.md#local-setup) to configure it.
+Use the [developer guide](guides/development.md) for local setup, configuration options, templates, and styling. Choose [GitHub CLI or giget](guides/development.md#create-your-repository) to create your copy, then use the [guided setup](guides/development.md#local-setup) to configure it.
 
 The [technical reference](guides/reference.md) covers generated files, event time labels, update checks, deployment verification, and hosting limitations.
 
