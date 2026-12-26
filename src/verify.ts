@@ -2,19 +2,22 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { eventId } from '@openajang/core';
-import { resolveOpenAjang } from '@openajang/resolver';
+import { discoverAtomFeeds } from '@openajang/feeds';
+import { parseAtomFeed, toUtcSeconds } from '@openajang/feeds/pure';
+import type { FeedIssue, ParsedAtomFeed } from '@openajang/feeds/pure';
+import { fetchSafeResource, resolveOpenAjang } from '@openajang/resolver/node';
 import stringify from 'safe-stable-stringify';
 import { calendarPath, feedPath, loadConfig } from './config.ts';
 import { eventCalendar, renderCalendar } from './calendar.ts';
 import { EVENT_SUFFIX, loadEvents } from './events.ts';
-import { feedUpdated, utcSeconds } from './feed.ts';
+import { feedUpdated } from './feed.ts';
 import type { LoadedEvent, SiteConfig } from './types.ts';
 
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
-const mediaType = (res: Response) => (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+const mediaType = (headers: Record<string, string>) => (headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
+const isOk = (status: number) => status >= 200 && status < 300;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const errText = (e: unknown) => (e instanceof Error ? `${e.name}: ${e.message}` : String(e));
-const unescapeXml = (s: string) => s.replace(/&(lt|gt|quot|apos|amp);/g, (_, n: string) => ({ lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' })[n]!);
 
 export interface VerifyOptions {
   tries?: number;
@@ -38,24 +41,8 @@ function describeDifference(deployed: Record<string, unknown>, local: Record<str
   return `deployed content differs from the local file in ${keys.join(', ')} although updated_at matches`;
 }
 
-interface FeedEntry {
-  id: string;
-  updated: string;
-  jsonLinks: string[];
-}
-
-export function parseFeed(xml: string): { updated: string | undefined; entries: FeedEntry[] } {
-  const [head, ...chunks] = xml.split('<entry>');
-  const text = (src: string, tag: string) => src.match(new RegExp(`<${tag}>([^<]*)</${tag}>`))?.[1];
-  const entries = chunks.map((c) => ({
-    id: unescapeXml(text(c, 'id') ?? ''),
-    updated: text(c, 'updated') ?? '',
-    jsonLinks: [...c.matchAll(/<link\b[^>]*>/g)]
-      .map((m) => m[0])
-      .filter((tag) => /type="application\/vnd\.openajang\+json"/.test(tag))
-      .map((tag) => unescapeXml(tag.match(/href="([^"]*)"/)?.[1] ?? ''))
-  }));
-  return { updated: text(head.replace(/<author>[\s\S]*?<\/author>/, ''), 'updated'), entries };
+function feedIssues(feed: ParsedAtomFeed): FeedIssue[] {
+  return [...feed.issues, ...feed.entries.flatMap((entry) => entry.issues)];
 }
 
 export async function verify(baseUrl: string, root: string, options: VerifyOptions = {}): Promise<{ ok: boolean; lines: string[] }> {
@@ -100,8 +87,9 @@ export async function verify(baseUrl: string, root: string, options: VerifyOptio
     } catch (e) {
       say('FAIL', `${slug}: ${errText(e)}`);
     }
-    const cors = (await fetch(jsonUrl).catch(() => null))?.headers.get('access-control-allow-origin');
-    if (cors) say('info', `${slug}: Access-Control-Allow-Origin: ${cors}`);
+    const cors = await fetchSafeResource(jsonUrl, { allowPrivateIps, accept: 'application/json' }).catch(() => null);
+    const corsOrigin = cors?.headers['access-control-allow-origin'];
+    if (corsOrigin) say('info', `${slug}: Access-Control-Allow-Origin: ${corsOrigin}`);
     else say('warn', `${slug}: no Access-Control-Allow-Origin header; browser-based consumers cannot read it`);
   }
 
@@ -111,23 +99,43 @@ export async function verify(baseUrl: string, root: string, options: VerifyOptio
     const feedUrl = new URL(path, baseUrl).href;
     try {
       const { res, feed } = await retry(async () => {
-        const res = await fetch(feedUrl, { headers: { 'cache-control': 'no-cache' } });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const feed = parseFeed(await res.text());
+        const res = await fetchSafeResource(feedUrl, {
+          allowPrivateIps,
+          accept: 'application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1'
+        });
+        if (!isOk(res.status)) throw new Error(`HTTP ${res.status}`);
+        const feed = parseAtomFeed(res.text, { feedUrl, finalUrl: res.url, allowPrivateIps });
         const problems = feedProblems(config, events, feed);
         if (problems.length) throw new Error(problems.join('; '));
         return { res, feed };
       }, options);
-      const type = mediaType(res);
+      const type = mediaType(res.headers);
       if (type === 'application/atom+xml') say('ok', 'feed served as application/atom+xml');
       else if (type.endsWith('xml')) say('warn', `feed served as ${type}, expected application/atom+xml`);
       else say('FAIL', `feed served as "${type || 'missing'}", expected application/atom+xml`);
+      for (const issue of feedIssues(feed)) {
+        if (issue.severity === 'warning') say('warn', `feed: ${issue.message}${issue.path ? ` (${issue.path})` : ''}`);
+      }
       say('ok', `feed lists ${events.length} event(s) with matching ids, updated times and document links; feed updated ${feed.updated}`);
       const known = new Set(events.map((e) => e.id));
-      const extra = feed.entries.filter((e) => !known.has(e.id)).map((e) => e.id);
+      const extra = feed.entries.filter((e) => !e.id || !known.has(e.id)).map((e) => e.id ?? `#${e.index}`);
       if (extra.length) say('warn', `feed lists ids with no local event file: ${extra.join(', ')}`);
     } catch (e) {
       say('FAIL', `feed: ${feedUrl} ${(e as Error).message}`);
+    }
+
+    try {
+      const indexUrl = new URL(baseUrl).href;
+      const res = await retry(async () => {
+        const r = await fetchSafeResource(indexUrl, { allowPrivateIps, accept: 'text/html' });
+        if (!isOk(r.status)) throw new Error(`HTTP ${r.status}`);
+        return r;
+      }, options);
+      const advertised = discoverAtomFeeds(res.text, res.url);
+      if (advertised.some((link) => link.url === feedUrl)) say('ok', `index page advertises Atom feed for autodiscovery (${feedUrl})`);
+      else say('FAIL', `index page does not advertise Atom feed ${feedUrl} for autodiscovery`);
+    } catch (e) {
+      say('FAIL', `index page: ${new URL(baseUrl).href} ${(e as Error).message}`);
     }
   }
 
@@ -138,13 +146,12 @@ export async function verify(baseUrl: string, root: string, options: VerifyOptio
     const check = async (label: string, url: string, expected: string) => {
       try {
         const res = await retry(async () => {
-          const res = await fetch(url, { headers: { 'cache-control': 'no-cache' } });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const body = await res.text();
-          if (body !== expected) throw new Error('deployed content differs from a fresh build; the deploy may be stale or cached');
+          const res = await fetchSafeResource(url, { allowPrivateIps, accept: 'text/calendar, */*;q=0.1' });
+          if (!isOk(res.status)) throw new Error(`HTTP ${res.status}`);
+          if (res.text !== expected) throw new Error('deployed content differs from a fresh build; the deploy may be stale or cached');
           return res;
         }, options);
-        const type = mediaType(res);
+        const type = mediaType(res.headers);
         if (type === 'text/calendar') say('ok', `${label} matches the local events and is served as text/calendar`);
         else say('warn', `${label} matches the local events but is served as "${type || 'missing'}", expected text/calendar`);
       } catch (e) {
@@ -160,18 +167,30 @@ export async function verify(baseUrl: string, root: string, options: VerifyOptio
   return { ok, lines };
 }
 
-function feedProblems(config: SiteConfig, events: LoadedEvent[], feed: ReturnType<typeof parseFeed>): string[] {
+function feedProblems(config: SiteConfig, events: LoadedEvent[], feed: ParsedAtomFeed): string[] {
   const problems: string[] = [];
+  for (const issue of feed.issues) {
+    if (issue.severity === 'error') problems.push(issue.message);
+  }
+  for (const entry of feed.entries) {
+    const label = entry.id ?? `#${entry.index}`;
+    for (const issue of entry.issues) {
+      if (issue.severity === 'error') problems.push(`${label}: ${issue.message}`);
+    }
+    if (!entry.usable) problems.push(`entry ${label} is not usable`);
+  }
   const byId = new Map(feed.entries.map((e) => [e.id, e]));
   for (const e of events) {
     const entry = byId.get(e.id);
     if (!entry) problems.push(`missing id ${e.id}`);
     else {
-      if (entry.updated !== utcSeconds(e.event.updated_at)) problems.push(`${e.id} has updated ${entry.updated || 'missing'}, expected ${utcSeconds(e.event.updated_at)}`);
-      if (entry.jsonLinks.length !== 1 || entry.jsonLinks[0] !== e.document_url) problems.push(`${e.id} links ${entry.jsonLinks.join(', ') || 'no document'}, expected ${e.document_url}`);
+      const expectedUpdated = toUtcSeconds(e.event.updated_at);
+      if (entry.updated !== expectedUpdated) problems.push(`${e.id} has updated ${entry.updated || 'missing'}, expected ${expectedUpdated}`);
+      if (entry.documentUrl !== e.document_url) problems.push(`${e.id} links ${entry.documentUrl ?? 'no document'}, expected ${e.document_url}`);
     }
   }
-  if (events.length && feed.updated !== feedUpdated(config, events)) problems.push(`feed updated is ${feed.updated}, expected ${feedUpdated(config, events)}`);
+  const expectedFeedUpdated = feedUpdated(config, events);
+  if (events.length && feed.updated !== expectedFeedUpdated) problems.push(`feed updated is ${feed.updated ?? 'missing'}, expected ${expectedFeedUpdated}`);
   return problems;
 }
 

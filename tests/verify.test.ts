@@ -118,6 +118,51 @@ test('verify retries until a lagging deploy catches up', async () => {
   }
 });
 
+test('verify reports feed warnings, requires HTML feed autodiscovery, and rejects invalid feed XML', async () => {
+  const root = await fixture();
+  const outDir = await mkdtemp(join(tmpdir(), 'oa-dist-'));
+  await build(root, { outDir });
+  const feedFile = join(outDir, 'events.atom');
+  const originalFeed = await readFile(feedFile, 'utf8');
+
+  // Removing the self link is a feed warning, not a failure.
+  await writeFile(feedFile, originalFeed.replace(/^ {2}<link rel="self"[^>]*\/>\n/m, ''));
+  let s = await serve(outDir);
+  try {
+    const r = await verify(s.url, root, fast);
+    assert.ok(r.ok, r.lines.join('\n'));
+    assert.ok(r.lines.some((l) => l.startsWith('warn') && l.includes('feed:') && l.includes('self')), r.lines.join('\n'));
+  } finally {
+    s.server.close();
+  }
+
+  // A malformed or DOCTYPE-bearing feed is rejected.
+  await writeFile(feedFile, '<!DOCTYPE feed [<!ENTITY xxe "x">]><feed xmlns="http://www.w3.org/2005/Atom"/>');
+  s = await serve(outDir);
+  try {
+    const r = await verify(s.url, root, fast);
+    assert.equal(r.ok, false);
+    assert.ok(r.lines.some((l) => l.startsWith('FAIL feed') && l.includes('DOCTYPE')), r.lines.join('\n'));
+  } finally {
+    s.server.close();
+  }
+  await writeFile(feedFile, originalFeed);
+
+  // The index page must advertise the feed in <head> for autodiscovery.
+  const indexFile = join(outDir, 'index.html');
+  const originalIndex = await readFile(indexFile, 'utf8');
+  await writeFile(indexFile, originalIndex.replace(/<link rel="alternate" type="application\/atom\+xml"[^>]*>\n?/, ''));
+  s = await serve(outDir);
+  try {
+    const r = await verify(s.url, root, fast);
+    assert.equal(r.ok, false);
+    assert.ok(r.lines.some((l) => l.startsWith('FAIL') && l.includes('autodiscovery')), r.lines.join('\n'));
+  } finally {
+    s.server.close();
+  }
+  await writeFile(indexFile, originalIndex);
+});
+
 test('verify checks the calendar files and fails when they are stale or missing', async () => {
   const root = await project({ 'community-meetup-2026': doc({ id: 'urn:uuid:6f1c2a4e-3b7d-4c58-9a21-5d0e8b7a1f34', ends_at: '2026-11-14T12:00:00+08:00', updated_at: '2026-10-30T08:00:00Z' }), 'no-end': doc({ url: 'https://example.org/e/no-end' }) });
   const outDir = await mkdtemp(join(tmpdir(), 'oa-dist-'));
