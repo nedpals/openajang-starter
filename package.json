@@ -18,8 +18,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@openajang/core": "0.1.0-rc.5",
-    "@openajang/resolver": "0.1.0-rc.5",
+    "@openajang/core": "0.1.0-rc.7",
+    "@openajang/feeds": "0.1.0-rc.7",
+    "@openajang/resolver": "0.1.0-rc.7",
     "liquidjs": "10.31.1",
     "safe-stable-stringify": "2.5.0",
     "zod": "4.6.7"
@@ -29,10 +30,5 @@
     "sirv": "3.0.2",
     "typescript": "5.9.3"
   },
-  "license": "MIT",
-  "overrides": {
-    "@openajang/resolver": {
-      "parse5": "8.1.1"
-    }
-  }
+  "license": "MIT"
 }

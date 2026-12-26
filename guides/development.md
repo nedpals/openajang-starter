@@ -119,7 +119,7 @@ After publishing, keep any explicitly configured `feed.id` unchanged.
 
 ## Templates and styles
 
-HTML pages are rendered with [LiquidJS](https://liquidjs.com/) from `templates/` (`layout.liquid`, `index.liquid`, `event.liquid`, and `partials/event-card.liquid`) with auto-escaping enabled.
+HTML pages are rendered with [LiquidJS](https://liquidjs.com/) from `templates/` (`layout.liquid`, `index.liquid`, `event.liquid`, and `partials/event-card.liquid`) with auto-escaping enabled. The event template shows optional registration deadlines, ticket sales windows, seller details, publisher, series, `same_as` links, and party contact links as described in [event page display](reference.md#event-page-display).
 
 Styling lives in `templates/styles.css` as CSS custom properties for surface, ink, muted text, borders, accent colors, typography, and dark mode. There are no external font requests.
 
@@ -131,7 +131,7 @@ Styling lives in `templates/styles.css` as CSS custom properties for surface, in
 | `npm run build` | Builds the static site into `dist/`. |
 | `npm run preview` | Serves `dist/` locally at `http://127.0.0.1:4173/`. Accepts `-- --port <port>` and `-- --dir <dir>`. |
 | `npm run validate` | Validates `site.config.json` and every event file in `events/`. |
-| `npm run verify -- <base-url>` | Checks served output against local events, including feed and calendar content. The URL must end with `/`. |
+| `npm run verify -- <base-url>` | Checks served output against local events, including feed autodiscovery, feed content, and calendar content. The URL must end with `/`. |
 | `npm run check-updated` | Compares edits with a base commit (default `HEAD~1`). Accepts `-- --base <ref>` and `-- --require-base`. |
 | `npm test` | Runs the unit and integration tests. |
 | `npm run typecheck` | Runs TypeScript type checking (`tsc --noEmit`). |

@@ -3,6 +3,7 @@
 <nav class="breadcrumb" aria-label="Breadcrumb">
   <a href="../../">&larr; {{ site_title }}</a>
 </nav>
+<article class="event-content"{% if event_lang %} lang="{{ event_lang }}"{% endif %}>
 <header class="event-header">
   <div class="event-heading-row">
     <h1>{{ title }}</h1>
@@ -43,22 +44,43 @@
     </dd>
     {%- endif %}
     <dt>Organizer</dt>
-    <dd>{% if organizer.url %}<a href="{{ organizer.url }}" rel="noopener">{{ organizer.name }}</a>{% else %}{{ organizer.name }}{% endif %}</dd>
+    <dd>{% if organizer.url %}<a href="{{ organizer.url }}" rel="noopener">{{ organizer.name }}</a>{% else %}{{ organizer.name }}{% endif %}{% if organizer.email or organizer.phone %}<span class="party-contact">{% if organizer.email %}<a href="{{ organizer.email.href }}">{{ organizer.email.label }}</a>{% endif %}{% if organizer.phone %}<a href="{{ organizer.phone.href }}">{{ organizer.phone.label }}</a>{% endif %}</span>{% endif %}</dd>
     {%- if co_organizers.size > 0 %}
     <dt>Co-organizers</dt>
-    <dd>{% for party in co_organizers %}{% if party.url %}<a href="{{ party.url }}" rel="noopener">{{ party.name }}</a>{% else %}{{ party.name }}{% endif %}{% unless forloop.last %}, {% endunless %}{% endfor %}</dd>
+    <dd>{% for party in co_organizers %}{% if party.url %}<a href="{{ party.url }}" rel="noopener">{{ party.name }}</a>{% else %}{{ party.name }}{% endif %}{% if party.email or party.phone %}<span class="party-contact">{% if party.email %}<a href="{{ party.email.href }}">{{ party.email.label }}</a>{% endif %}{% if party.phone %}<a href="{{ party.phone.href }}">{{ party.phone.label }}</a>{% endif %}</span>{% endif %}{% unless forloop.last %}, {% endunless %}{% endfor %}</dd>
+    {%- endif %}
+    {%- if publisher %}
+    <dt>Publisher</dt>
+    <dd>{% if publisher.url %}<a href="{{ publisher.url }}" rel="noopener">{{ publisher.name }}</a>{% else %}{{ publisher.name }}{% endif %}{% if publisher.email or publisher.phone %}<span class="party-contact">{% if publisher.email %}<a href="{{ publisher.email.href }}">{{ publisher.email.label }}</a>{% endif %}{% if publisher.phone %}<a href="{{ publisher.phone.href }}">{{ publisher.phone.label }}</a>{% endif %}</span>{% endif %}</dd>
+    {%- endif %}
+    {%- if series %}
+    <dt>Series</dt>
+    <dd>{% if series.url %}<a href="{{ series.url }}" rel="noopener">{{ series.title }}</a>{% else %}{{ series.title }}{% endif %}</dd>
+    {%- endif %}
+    {%- if same_as.size > 0 %}
+    <dt>Also listed on</dt>
+    <dd>{% for link in same_as %}<a href="{{ link.url }}" rel="noopener">{{ link.label }}</a>{% unless forloop.last %}, {% endunless %}{% endfor %}</dd>
     {%- endif %}
     {%- if pricing_label %}
     <dt>Pricing</dt>
     <dd>{{ pricing_label }}</dd>
     {%- endif %}
   </dl>
-  {%- if registration.action or registration.status_note or registration.instructions %}
+  {%- if registration.action or registration.status_note or registration.instructions or registration.opens_at or registration.closes_at or registration.cautious_notice %}
   <div class="registration-block">
     {%- if registration.action %}
     <div class="event-cta" data-hide-past><a class="cta{% if registration.action.cautious %} cta-quiet{% endif %}" href="{{ registration.action.url }}" rel="noopener">{{ registration.action.label }}</a></div>
     {%- elsif registration.status_note %}
     <p class="registration-state"{% if registration.status_hide_past %} data-hide-past{% endif %}>{{ registration.status_note }}</p>
+    {%- endif %}
+    {%- if registration.cautious_notice %}
+    <p class="registration-caution" data-hide-past>{{ registration.cautious_notice }}</p>
+    {%- endif %}
+    {%- if registration.opens_at %}
+    <p class="registration-deadline">Registration opens <time datetime="{{ registration.opens_at.datetime }}">{{ registration.opens_at.label }}</time>.</p>
+    {%- endif %}
+    {%- if registration.closes_at %}
+    <p class="registration-deadline">Closes <time datetime="{{ registration.closes_at.datetime }}">{{ registration.closes_at.label }}</time>.</p>
     {%- endif %}
     {%- if registration.instructions %}
     <p class="registration-instructions">{{ registration.instructions }}</p>
@@ -79,13 +101,25 @@
       {%- for tk in tickets %}
       <li class="ticket-item">
         <div class="ticket-row">
-          <span class="ticket-name">{% if tk.link_active and tk.url %}<span data-hide-past><a href="{{ tk.url }}" rel="noopener">{{ tk.name }}</a></span><span data-show-past hidden>{{ tk.name }}</span>{% else %}{{ tk.name }}{% endif %}</span>
-          {%- if tk.price or tk.availability %}
-          <span class="ticket-details">{% if tk.price %}<span class="ticket-price">{{ tk.price }}</span>{% endif %}{% if tk.availability %}<span class="ticket-availability">{{ tk.availability }}</span>{% endif %}</span>
+          <span class="ticket-name">{{ tk.name }}</span>
+          {%- if tk.price or tk.availability or tk.link %}
+          <span class="ticket-details">{% if tk.price %}<span class="ticket-price">{{ tk.price }}</span>{% endif %}{% if tk.availability %}<span class="ticket-availability">{{ tk.availability }}</span>{% endif %}{% if tk.link %}<span data-hide-past><a class="ticket-link{% if tk.link.cautious %} ticket-link-cautious{% endif %}" href="{{ tk.link.url }}" rel="noopener">{{ tk.link.label }}</a></span>{% endif %}</span>
           {%- endif %}
         </div>
+        {%- if tk.notice %}
+        <p class="ticket-notice" data-hide-past>{{ tk.notice }}</p>
+        {%- endif %}
+        {%- if tk.seller %}
+        <p class="ticket-seller">Sold by {% if tk.seller.url %}<a href="{{ tk.seller.url }}" rel="noopener">{{ tk.seller.name }}</a>{% else %}{{ tk.seller.name }}{% endif %}{% if tk.seller.email or tk.seller.phone %}<span class="party-contact">{% if tk.seller.email %}<a href="{{ tk.seller.email.href }}">{{ tk.seller.email.label }}</a>{% endif %}{% if tk.seller.phone %}<a href="{{ tk.seller.phone.href }}">{{ tk.seller.phone.label }}</a>{% endif %}</span>{% endif %}</p>
+        {%- endif %}
         {%- if tk.description %}
         <p class="ticket-description">{{ tk.description }}</p>
+        {%- endif %}
+        {%- if tk.sales_start %}
+        <p class="ticket-sales">Sales start <time datetime="{{ tk.sales_start.datetime }}">{{ tk.sales_start.label }}</time>.</p>
+        {%- endif %}
+        {%- if tk.sales_end %}
+        <p class="ticket-sales">Sales end <time datetime="{{ tk.sales_end.datetime }}">{{ tk.sales_end.label }}</time>.</p>
         {%- endif %}
       </li>
       {%- endfor %}
@@ -109,6 +143,7 @@
     {%- endif %}
   </nav>
 </main>
+</article>
 <footer class="site-footer">
   <p>Listed by {% if listed_by.url %}<a href="{{ listed_by.url }}" rel="noopener">{{ listed_by.name }}</a>{% else %}{{ listed_by.name }}{% endif %}. Event details come from the OpenAjang document linked above.</p>
   {%- if footer_note_paragraphs.size > 0 %}

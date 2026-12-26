@@ -35,6 +35,10 @@ If an event's `image.url` points to a path under `images/` on your site and that
 - For a new edition of a recurring event, create a new file with a new `id`.
 - To remove an event published by mistake, delete its file and set `feed.updated_at` in `site.config.json` to the current UTC time (RFC 3339, such as `2026-11-05T08:00:00Z`). Deleting an event drops it from the feed with no notice, so cancel real events instead.
 
+### Event page display
+
+Event pages show the event language, publisher, series, cross-posted links (`same_as`), organizer contacts, and ticket sellers when the event file includes them. Registration deadlines and ticket sales windows appear as separate timestamps. If the published status conflicts with a deadline, or a ticket sales window has ended or is invalid, the page shows a cautious "View registration" or "View ticket details" link with a notice instead of an active button. Sold-out, unavailable, and not-yet-on-sale tickets show no purchase link. Zero prices such as `0.00` display as Free.
+
 ## How people subscribe
 
 - Calendar apps can subscribe to `<base_url>events.ics` or use the index page's `webcal://` link. Google Calendar requires pasting the `https://` `.ics` address under "From URL". Each exportable event page also has an **Add to calendar** link to its own `event.ics`.
