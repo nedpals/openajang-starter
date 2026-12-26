@@ -74,7 +74,7 @@
     <p class="registration-state"{% if registration.status_hide_past %} data-hide-past{% endif %}>{{ registration.status_note }}</p>
     {%- endif %}
     {%- if registration.cautious_notice %}
-    <p class="registration-caution">{{ registration.cautious_notice }}</p>
+    <p class="registration-caution" data-hide-past>{{ registration.cautious_notice }}</p>
     {%- endif %}
     {%- if registration.opens_at %}
     <p class="registration-deadline">Registration opens <time datetime="{{ registration.opens_at.datetime }}">{{ registration.opens_at.label }}</time>.</p>
@@ -103,11 +103,11 @@
         <div class="ticket-row">
           <span class="ticket-name">{{ tk.name }}</span>
           {%- if tk.price or tk.availability or tk.link %}
-          <span class="ticket-details">{% if tk.price %}<span class="ticket-price">{{ tk.price }}</span>{% endif %}{% if tk.availability %}<span class="ticket-availability">{{ tk.availability }}</span>{% endif %}{% if tk.link %}{% if tk.link.cautious %}<a class="ticket-link ticket-link-cautious" href="{{ tk.link.url }}" rel="noopener">{{ tk.link.label }}</a>{% else %}<span data-hide-past><a class="ticket-link" href="{{ tk.link.url }}" rel="noopener">{{ tk.link.label }}</a></span>{% endif %}{% endif %}</span>
+          <span class="ticket-details">{% if tk.price %}<span class="ticket-price">{{ tk.price }}</span>{% endif %}{% if tk.availability %}<span class="ticket-availability">{{ tk.availability }}</span>{% endif %}{% if tk.link %}<span data-hide-past><a class="ticket-link{% if tk.link.cautious %} ticket-link-cautious{% endif %}" href="{{ tk.link.url }}" rel="noopener">{{ tk.link.label }}</a></span>{% endif %}</span>
           {%- endif %}
         </div>
         {%- if tk.notice %}
-        <p class="ticket-notice">{{ tk.notice }}</p>
+        <p class="ticket-notice" data-hide-past>{{ tk.notice }}</p>
         {%- endif %}
         {%- if tk.seller %}
         <p class="ticket-seller">Sold by {% if tk.seller.url %}<a href="{{ tk.seller.url }}" rel="noopener">{{ tk.seller.name }}</a>{% else %}{{ tk.seller.name }}{% endif %}{% if tk.seller.email or tk.seller.phone %}<span class="party-contact">{% if tk.seller.email %}<a href="{{ tk.seller.email.href }}">{{ tk.seller.email.label }}</a>{% endif %}{% if tk.seller.phone %}<a href="{{ tk.seller.phone.href }}">{{ tk.seller.phone.label }}</a>{% endif %}</span>{% endif %}</p>

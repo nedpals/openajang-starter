@@ -84,9 +84,10 @@ test('discovery links are in head on index and event pages', () => {
   assert.match(evtHead, /<link rel="stylesheet" href="\.\.\/\.\.\/styles\.css">/);
 });
 
-test('javascript: URLs are rejected for event, registration, ticket, organizer, and image URLs', () => {
+test('javascript: and credential-bearing URLs are rejected for event, registration, ticket, organizer, and image URLs', () => {
   assert.equal(safeHref('javascript:alert(1)'), null);
   assert.equal(safeHref('data:text/html,<script>alert(1)</script>'), null);
+  assert.equal(safeHref('https://user:pass@example.org/'), null);
   assert.equal(safeHref('https://example.org/a?b=1&c=2'), 'https://example.org/a?b=1&c=2');
 
   const e = make('x', {
@@ -386,7 +387,7 @@ test('registration deadlines render as independent instants with a cautious noti
     now
   );
   assert.match(conflict, /cta-quiet/);
-  assert.match(conflict, /class="registration-caution"/);
+  assert.match(conflict, /<p class="registration-caution" data-hide-past>/);
   assert.match(conflict, /Closes <time datetime="2026-10-01T00:00:00Z">/);
 });
 
@@ -450,16 +451,21 @@ test('ticket links follow availability and sales window rules, pricing, and sell
       ends_at: '2026-12-05T20:00:00+08:00',
       tickets: [
         { id: 'old', name: 'Elapsed tier', availability: 'available', sales_end: '2026-10-01T00:00:00Z', url: 'https://tickets.example/old' },
-        { id: 'bad', name: 'Invalid tier', availability: 'unknown', sales_start: '2026-10-01T00:00:00Z', sales_end: '2026-10-01T00:00:00Z', url: 'https://tickets.example/bad' }
+        { id: 'lim', name: 'Limited elapsed', availability: 'limited', sales_end: '2026-10-01T00:00:00Z', url: 'https://tickets.example/lim' },
+        { id: 'bad', name: 'Invalid tier', availability: 'unknown', sales_start: '2026-10-01T00:00:00Z', sales_end: '2026-10-01T00:00:00Z', url: 'https://tickets.example/bad' },
+        { id: 'sold-bad', name: 'Sold out invalid', availability: 'sold_out', sales_start: '2026-10-02T00:00:00Z', sales_end: '2026-10-01T00:00:00Z', url: 'https://tickets.example/sold-bad' },
+        { id: 'unk-old', name: 'Unknown elapsed', availability: 'unknown', sales_end: '2026-10-01T00:00:00Z', url: 'https://tickets.example/unk-old' }
       ]
     }),
     now
   );
-  assert.match(elapsed, /<a class="ticket-link ticket-link-cautious" href="https:\/\/tickets\.example\/old" rel="noopener">View ticket details<\/a>/);
-  assert.match(elapsed, /class="ticket-notice">The sales window has ended\./);
-  assert.match(elapsed, /<a class="ticket-link ticket-link-cautious" href="https:\/\/tickets\.example\/bad" rel="noopener">View ticket details<\/a>/);
-  assert.match(elapsed, /class="ticket-notice">The sales window dates are invalid\./);
-  assert.ok(!elapsed.includes('>Get ticket<'));
+  assert.match(elapsed, /<span data-hide-past><a class="ticket-link ticket-link-cautious" href="https:\/\/tickets\.example\/old" rel="noopener">View ticket details<\/a><\/span>/);
+  assert.match(elapsed, /<span data-hide-past><a class="ticket-link ticket-link-cautious" href="https:\/\/tickets\.example\/lim" rel="noopener">View ticket details<\/a><\/span>/);
+  assert.match(elapsed, /class="ticket-notice" data-hide-past>The sales window has ended\./);
+  assert.match(elapsed, /<span data-hide-past><a class="ticket-link ticket-link-cautious" href="https:\/\/tickets\.example\/bad" rel="noopener">View ticket details<\/a><\/span>/);
+  assert.match(elapsed, /class="ticket-notice" data-hide-past>The sales window dates are invalid\./);
+  assert.ok(!elapsed.includes('href="https://tickets.example/sold-bad"'));
+  assert.match(elapsed, /<span data-hide-past><a class="ticket-link" href="https:\/\/tickets\.example\/unk-old" rel="noopener">Get ticket<\/a><\/span>/);
 
   const cancelled = renderEventPage(
     config,
@@ -478,24 +484,32 @@ test('event page renders event language, publisher, series, same_as, and validat
     make('details', {
       language: 'fil',
       organizer: { name: 'Org', url: 'https://org.example', email: 'hello@org.example', phone: '+63 917 555 0100' },
-      co_organizers: [{ name: 'Partner', email: 'not@valid?subject=open' }],
+      co_organizers: [{ name: 'Partner', email: 'not@valid?subject=open' }, { name: 'Quoted', email: 'a?subject=evil@org.example' }],
       publisher: { name: 'Directory', url: 'https://dir.example', email: 'ops@dir.example', phone: 'call us' },
       series: { id: 'urn:uuid:7c9e6679-7425-40de-944b-e07fc1f90ae7', title: 'Davao Build Nights', url: 'https://events.example/series' },
-      same_as: ['https://luma.example/event', 'javascript:alert(1)', 'https://meetup.example/event']
+      same_as: ['https://luma.example/event', 'https://LUMA.example/event', 'javascript:alert(1)', 'https://meetup.example/event']
     }),
     now
   );
   assert.match(html, /<article class="event-content" lang="fil">/);
   assert.match(html, /<a href="mailto:hello@org\.example">hello@org\.example<\/a>/);
   assert.match(html, /<a href="tel:\+639175550100">\+63 917 555 0100<\/a>/);
-  assert.match(html, /<dt>Co-organizers<\/dt>\s*<dd>Partner<\/dd>/);
+  assert.match(html, /<dt>Co-organizers<\/dt>\s*<dd>Partner, Quoted<span class="party-contact"><a href="mailto:a%3Fsubject%3Devil@org\.example">a\?subject=evil@org\.example<\/a><\/span><\/dd>/);
   assert.ok(!html.includes('not@valid?subject=open'));
+  assert.ok(!html.includes('mailto:a?subject='));
   assert.match(html, /<dt>Publisher<\/dt>\s*<dd><a href="https:\/\/dir\.example\/" rel="noopener">Directory<\/a><span class="party-contact"><a href="mailto:ops@dir\.example">ops@dir\.example<\/a><\/span><\/dd>/);
   assert.ok(!html.includes('call us'));
   assert.match(html, /<dt>Series<\/dt>\s*<dd><a href="https:\/\/events\.example\/series" rel="noopener">Davao Build Nights<\/a><\/dd>/);
   assert.ok(!html.includes('urn:uuid:7c9e6679-7425-40de-944b-e07fc1f90ae7'));
   assert.match(html, /<dt>Also listed on<\/dt>\s*<dd><a href="https:\/\/luma\.example\/event" rel="noopener">https:\/\/luma\.example\/event<\/a>, <a href="https:\/\/meetup\.example\/event" rel="noopener">https:\/\/meetup\.example\/event<\/a><\/dd>/);
   assert.ok(!html.includes('javascript:'));
+
+  const tbaVenue = renderEventPage(
+    config,
+    make('tba-venue', { location: { type: 'physical', physical: { status: 'to_be_announced', name: 'Placeholder', url: 'https://venue.example/' } } }),
+    now
+  );
+  assert.ok(!tbaVenue.includes('href="https://venue.example/"'));
 
   const fallback = renderEventPage(
     config,

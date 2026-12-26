@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { classifyPricing, eventActionPolicy } from '@openajang/core';
+import { classifyPricing, eventActionPolicy, isValidUrl } from '@openajang/core';
 import type { OpenAjangEvent, PricingClassification } from '@openajang/core';
 import { Liquid } from 'liquidjs';
 import type { LoadedEvent, SiteConfig, Timing } from './types.ts';
@@ -96,12 +96,11 @@ function getEngine(templatesDir: string): Liquid {
   return engine;
 }
 
-/** Validates an http/https URL and returns its raw normalized href, or null. */
+/** Validates an http/https URL without credentials and returns its normalized href, or null. */
 export function safeHref(url: unknown): string | null {
-  if (typeof url !== 'string') return null;
+  if (typeof url !== 'string' || !isValidUrl(url)) return null;
   try {
-    const u = new URL(url);
-    return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null;
+    return new URL(url).href;
   } catch {
     return null;
   }
@@ -220,7 +219,8 @@ function emailLink(value: unknown): ContactLink | null {
   if (typeof value !== 'string') return null;
   const email = value.trim();
   if (!email || email.length > 254 || !EMAIL_RE.test(email)) return null;
-  return { href: `mailto:${email}`, label: email };
+  const hrefAddress = email.replace(/[%?#&=]/g, (ch) => encodeURIComponent(ch));
+  return { href: `mailto:${hrefAddress}`, label: email };
 }
 
 function phoneLink(value: unknown): ContactLink | null {
@@ -325,11 +325,55 @@ function buildRegistrationVM(ev: OpenAjangEvent, now: Date, lang: string | undef
     status_note: statusNote,
     status_hide_past: statusHidePast,
     cautious_notice: policy.cautious
-      ? 'The registration status and deadlines disagree. Check the registration page before continuing.'
+      ? 'Check the registration page before continuing. The published status and deadlines disagree or are invalid.'
       : null,
     opens_at: formatInstant(ev.registration?.opens_at, lang),
     closes_at: formatInstant(ev.registration?.closes_at, lang),
     instructions: ev.registration?.instructions?.trim() ? ev.registration.instructions.trim() : null
+  };
+}
+
+function buildTicketVM(tk: NonNullable<OpenAjangEvent['tickets']>[number], suppressed: boolean, nowMs: number, lang: string | undefined) {
+  const url = safeHref(tk.url);
+  const price = tk.price ? (ZERO_DECIMAL_RE.test(tk.price.amount) ? 'Free' : `${tk.price.amount} ${tk.price.currency}`) : null;
+  const availability =
+    tk.availability && tk.availability !== 'unknown'
+      ? tk.availability.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase())
+      : null;
+  const startMs = tk.sales_start ? Date.parse(tk.sales_start) : null;
+  const endMs = tk.sales_end ? Date.parse(tk.sales_end) : null;
+  const invalidWindow =
+    (startMs !== null && !Number.isFinite(startMs)) ||
+    (endMs !== null && !Number.isFinite(endMs)) ||
+    (startMs !== null && endMs !== null && startMs >= endMs);
+  let link: { url: string; label: string; cautious: boolean } | null = null;
+  let notice: string | null = null;
+  if (!suppressed && url) {
+    const unavailable = tk.availability === 'sold_out' || tk.availability === 'unavailable';
+    const beforeStart = startMs !== null && Number.isFinite(startMs) && nowMs < startMs;
+    if (!unavailable && !beforeStart) {
+      const activeAvailability = tk.availability === 'available' || tk.availability === 'limited';
+      const elapsedEnd = activeAvailability && endMs !== null && Number.isFinite(endMs) && nowMs >= endMs;
+      if (invalidWindow || elapsedEnd) {
+        link = { url, label: 'View ticket details', cautious: true };
+        notice = invalidWindow
+          ? 'The sales window dates are invalid. Check the ticket page for the latest information.'
+          : 'The sales window has ended. Check the ticket page for the latest information.';
+      } else {
+        link = { url, label: 'Get ticket', cautious: false };
+      }
+    }
+  }
+  return {
+    name: tk.name,
+    link,
+    price,
+    availability,
+    sales_start: formatInstant(tk.sales_start, lang),
+    sales_end: formatInstant(tk.sales_end, lang),
+    seller: tk.seller ? partyVM(tk.seller) : null,
+    notice,
+    description: tk.description?.trim() ? tk.description.trim() : null
   };
 }
 
@@ -375,7 +419,7 @@ export function renderEventPage(config: SiteConfig, e: LoadedEvent, now: Date, r
   const locationPhysical = phys
     ? {
         name: phys.name || 'Venue to be announced',
-        url: phys.name ? safeHref(phys.url) : null,
+        url: phys.name && phys.status !== 'to_be_announced' ? safeHref(phys.url) : null,
         tentative: phys.status === 'tentative',
         address: physAddr || null,
         instructions: phys.instructions?.trim() ? phys.instructions.trim() : null
@@ -392,49 +436,7 @@ export function renderEventPage(config: SiteConfig, e: LoadedEvent, now: Date, r
       }
     : null;
 
-  const tickets = (ev.tickets ?? []).map((tk) => {
-    const url = safeHref(tk.url);
-    const price = tk.price ? (ZERO_DECIMAL_RE.test(tk.price.amount) ? 'Free' : `${tk.price.amount} ${tk.price.currency}`) : null;
-    const availability =
-      tk.availability && tk.availability !== 'unknown'
-        ? tk.availability.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase())
-        : null;
-    const startMs = tk.sales_start ? Date.parse(tk.sales_start) : null;
-    const endMs = tk.sales_end ? Date.parse(tk.sales_end) : null;
-    const invalidWindow =
-      (startMs !== null && !Number.isFinite(startMs)) ||
-      (endMs !== null && !Number.isFinite(endMs)) ||
-      (startMs !== null && endMs !== null && startMs >= endMs);
-    let link: { url: string; label: string; cautious: boolean } | null = null;
-    let notice: string | null = null;
-    if (actionPolicy.displayState !== 'suppressed' && url) {
-      const unavailable = tk.availability === 'sold_out' || tk.availability === 'unavailable';
-      const beforeStart = startMs !== null && Number.isFinite(startMs) && nowMs < startMs;
-      if (!unavailable && !beforeStart) {
-        const activeAvailability = tk.availability === 'available' || tk.availability === 'limited';
-        const elapsedEnd = activeAvailability && endMs !== null && Number.isFinite(endMs) && nowMs >= endMs;
-        if (invalidWindow || elapsedEnd) {
-          link = { url, label: 'View ticket details', cautious: true };
-          notice = invalidWindow
-            ? 'The sales window dates are invalid. Check the ticket page for the latest information.'
-            : 'The sales window has ended. Check the ticket page for the latest information.';
-        } else {
-          link = { url, label: 'Get ticket', cautious: false };
-        }
-      }
-    }
-    return {
-      name: tk.name,
-      link,
-      price,
-      availability,
-      sales_start: formatInstant(tk.sales_start, lang),
-      sales_end: formatInstant(tk.sales_end, lang),
-      seller: tk.seller ? partyVM(tk.seller) : null,
-      notice,
-      description: tk.description?.trim() ? tk.description.trim() : null
-    };
-  });
+  const tickets = (ev.tickets ?? []).map((tk) => buildTicketVM(tk, actionPolicy.displayState === 'suppressed', nowMs, lang));
 
   const series = ev.series
     ? {
@@ -442,9 +444,7 @@ export function renderEventPage(config: SiteConfig, e: LoadedEvent, now: Date, r
         url: safeHref(ev.series.url)
       }
     : null;
-  const sameAs = (ev.same_as ?? [])
-    .map((url) => safeHref(url))
-    .filter((url): url is string => !!url)
+  const sameAs = [...new Set((ev.same_as ?? []).map((url) => safeHref(url)).filter((url): url is string => !!url))]
     .map((url) => ({ url, label: url }));
 
   const feed = feedPath(config);
