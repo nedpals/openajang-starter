@@ -42,9 +42,9 @@ Date-only events use the event's `time_zone` when valid. Without a valid time zo
 
 ## Event page display
 
-The event page sets the event's `language` as the `lang` attribute on its content container. Optional fields appear when the document supplies them: `publisher` has its own row, `series.title` links only through a safe `series.url`, `same_as` links appear under "Also listed on", and parties can show validated HTTP(S) `url`, `email`, and `phone` links. A `series.id` is never rendered as a link, and unsafe contact schemes are omitted.
+The event page sets the event's `language` as the `lang` attribute on its content container. Optional fields appear when the document supplies them: `publisher` has its own row, `series.title` links only through a safe `series.url`, `same_as` links appear deduplicated under "Also listed on", and parties can show validated `url` (HTTP/HTTPS), `email`, and `phone` links. A `series.id` is never rendered as a link, and unsafe URL or contact schemes are omitted.
 
-`registration.opens_at` and `registration.closes_at` render as independent `<time>` elements. When `eventActionPolicy` marks the registration state as cautious, the action becomes a quiet "View registration" link with a notice that the published details may conflict with the current state.
+`registration.opens_at` and `registration.closes_at` render as independent `<time>` elements. When `eventActionPolicy` marks the registration state as cautious, the action becomes a quiet "View registration" link with a notice that the published status and deadlines disagree or are invalid.
 
 Ticket links follow the event lifecycle and ticket state. Cancelled, postponed, completed, and past events suppress ticket purchase links; sold-out, unavailable, and not-yet-on-sale tickets also show no link. If a ticket marked available or limited has passed `sales_end`, or its sales window is invalid, the page keeps a cautious "View ticket details" link with a notice. Other tickets show a "Get ticket" link. `sales_start` and `sales_end` render as separate `<time>` elements. Decimal zero prices (`0`, `0.0`, `0.00`) display as Free, and the optional ticket seller is shown with validated contact links.
 
@@ -81,11 +81,11 @@ Each Atom entry's `updated` value is its event's `updated_at`. The feed's `updat
 - the index page advertises the enabled feed in `<head>` with `rel="alternate" type="application/atom+xml"` for autodiscovery;
 - the discovered document URL is `events/<slug>/event.openajang.json`;
 - the deployed document matches the local file (reporting an older `updated_at` as a stale deploy, or naming differing fields when timestamps match);
-- the feed parses with `@openajang/feeds`'s hardened parser: parse errors, error-level issues, and unusable entries fail, and warning-level issues print as warnings;
+- the feed parses with `@openajang/feeds`: parse errors, error-level issues, and unusable entries fail, and warning-level issues print as warnings;
 - the feed lists every local event with the expected `updated` time and one document link, and the feed's own `updated` matches (extra IDs in the feed print a warning);
 - `events.ics` and each exportable event's `event.ics` match a fresh build byte for byte and are served as `text/calendar` (another content type prints a warning).
 
-All requests use `fetchSafeResource` from `@openajang/resolver`, so the index, feed, CORS, and calendar checks share the same SSRF and private-IP handling. Each check prints `ok`, `info`, `warn`, or `FAIL`, and any `FAIL` exits 1. A missing `Access-Control-Allow-Origin` header, or a feed served as an XML type other than `application/atom+xml`, prints a warning. Checks retry for about 15 seconds (6 tries with linear backoff starting at 1 second) because a fresh Pages deploy can take a moment to propagate. The resolver blocks private IP addresses unless `base_url` uses `localhost`, `127.0.0.1`, or `[::1]`.
+The index, feed, CORS, and calendar checks use `fetchSafeResource` from `@openajang/resolver`, sharing the same SSRF and private-IP handling as event page resolution. Each check prints `ok`, `info`, `warn`, or `FAIL`, and any `FAIL` exits 1. A missing `Access-Control-Allow-Origin` header, or a feed served as an XML type other than `application/atom+xml`, prints a warning. Checks retry for about 15 seconds (6 tries with linear backoff starting at 1 second) because a fresh Pages deploy can take a moment to propagate; non-retryable security and XML policy errors fail immediately. The resolver blocks private IP addresses unless `base_url` uses `localhost`, `127.0.0.1`, or `[::1]`.
 
 ## Limitations, iCalendar notes, and hosting
 
